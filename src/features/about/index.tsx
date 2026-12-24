@@ -136,7 +136,7 @@ const securityCards = [
   {
     icon: ShieldCheck,
     title: 'Auth boundary',
-    body: 'The route beforeLoad guard checks the in-memory user. useSessionWatch handles idle/expiry redirect and safe return path. No Clerk, SSO or external identity provider.',
+    body: 'The route beforeLoad guard checks the in-memory user. useSessionWatch handles idle/expiry redirect and safe return path. Sign Up creates a tab-scoped local QA User account (name, email, own password hash) and signs in; @flocash.local stays reserved for demo accounts. No Clerk, SSO or external identity provider.',
   },
   {
     icon: GitBranch,
@@ -151,12 +151,12 @@ const securityCards = [
 ]
 
 const limits = [
-  'Data is in-memory; reloading the page resets newly added rows and simulated run results.',
+  'Most data is in-memory; reloading resets newly added rows, simulated runs and checkout orders. Self-registered accounts and display-name overrides are tab-scoped sessionStorage and disappear when the tab closes.',
   'OAuth2 is simulated locally in the browser; there is no real authorization server, token endpoint, or BFF yet.',
   'There is no backend API: services/http.ts exists, but no feature calls it yet; adapters, queue, and cache are target design only.',
   'The demo menu shows every screen to every account; role scope is not real route-level security. A production backend must enforce permissions.',
   'The AI assistant is a Phase 5 placeholder; it does not call a model or any third-party service.',
-  'Results and Dynamic parameters are the two reference slices with hook/API boundaries; other legacy screens are being extracted according to docs/ARCHITECTURE.md.',
+  'Results, Dynamic parameters and Checkout orders are the reference slices with hook/API boundaries; other legacy screens are being extracted according to docs/ARCHITECTURE.md.',
 ]
 
 function SectionHeading({
@@ -258,7 +258,7 @@ export function AboutPage() {
               {atAGlance.map((item) => {
                 const Icon = item.icon
                 return (
-                  <Card key={item.label}>
+                  <Card key={item.label} className='gap-0 py-0'>
                     <CardContent className='flex items-start gap-3 p-5'>
                       <div
                         className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${item.tone}`}
@@ -567,7 +567,7 @@ export function AboutPage() {
               title='What is real and what is simulated'
               description='Stating limits keeps the team from mistaking the demo for a production system.'
             />
-            <Card>
+            <Card className='gap-0 py-0'>
               <CardContent className='space-y-3 p-5'>
                 {limits.map((item) => (
                   <div key={item} className='flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground'>

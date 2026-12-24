@@ -7,6 +7,12 @@ export type DemoUser = {
   avatarUrl?: string | null
 }
 
+type RegisteredDemoUser = {
+  name: string
+  email: string
+  passwordHash: string
+}
+
 type RefreshSession = {
   refreshToken: string
   user: DemoUser
@@ -21,6 +27,7 @@ type AuthState = {
     accessExpiresAt: number | null
     lastActivityAt: number | null
     signIn: (email: string, password: string) => Promise<void>
+    signUp: (name: string, email: string, password: string) => Promise<void>
     signOut: () => void
     updateDisplayName: (name: string) => void
     updateAvatar: (avatarUrl: string | null) => void
@@ -36,6 +43,7 @@ type AuthState = {
 
 const REFRESH_SESSION_KEY = 'flocash-demo.refresh-session'
 const PASSWORD_HASH_KEY = 'flocash-demo.mock-password-hash'
+const REGISTERED_USERS_KEY = 'flocash-demo.registered-users'
 const DISPLAY_NAME_OVERRIDES_KEY = 'flocash-demo.display-name-overrides'
 const AVATAR_OVERRIDES_KEY = 'flocash-demo.profile-avatars'
 const DEFAULT_DEMO_PASSWORD = 'demo'
@@ -69,6 +77,19 @@ function writeDisplayNameOverride(email: string, name: string) {
     DISPLAY_NAME_OVERRIDES_KEY,
     JSON.stringify(overrides)
   )
+}
+
+function readRegisteredUsers() {
+  try {
+    const raw = window.sessionStorage.getItem(REGISTERED_USERS_KEY)
+    return raw ? (JSON.parse(raw) as Record<string, RegisteredDemoUser>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeRegisteredUsers(users: Record<string, RegisteredDemoUser>) {
+  window.sessionStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(users))
 }
 
 function readAvatarOverrides() {
@@ -126,7 +147,11 @@ async function digestPassword(password: string) {
     .join('')
 }
 
-async function passwordMatches(password: string) {
+async function passwordMatches(password: string, email: string) {
+  const registered = readRegisteredUsers()[email.trim().toLowerCase()]
+  if (registered) {
+    return (await digestPassword(password)) === registered.passwordHash
+  }
   const storedHash = window.sessionStorage.getItem(PASSWORD_HASH_KEY)
   if (!storedHash) return password === DEFAULT_DEMO_PASSWORD
   return (await digestPassword(password)) === storedHash
@@ -167,6 +192,22 @@ function writeSession(session: RefreshSession | null) {
   }
 }
 
+function signedInAuthState(user: DemoUser) {
+  const now = Date.now()
+  writeSession({
+    refreshToken: randomToken(),
+    user,
+    absoluteExpiresAt: now + ABSOLUTE_SESSION_TTL_MS,
+    lastActivityAt: now,
+  })
+  return {
+    user,
+    accessToken: randomToken(),
+    accessExpiresAt: now + ACCESS_TTL_MS,
+    lastActivityAt: now,
+  }
+}
+
 function initialAccessState() {
   const session = readSession()
   const now = Date.now()
@@ -184,10 +225,13 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   auth: {
     ...initial,
     signIn: async (email, password) => {
-      if (!email.trim() || !password.trim()) {
+      const normalizedEmail = email.trim().toLowerCase()
+      if (!normalizedEmail || !password.trim()) {
         throw new Error('Email and password are required.')
       }
-      if (!(await passwordMatches(password))) {
+      const registered = readRegisteredUsers()[normalizedEmail]
+      if (!(await passwordMatches(password, normalizedEmail))) {
+        if (registered) throw new Error('Incorrect password for this account.')
         throw new Error(
           window.sessionStorage.getItem(PASSWORD_HASH_KEY)
             ? 'Incorrect password for this demo session.'
@@ -196,27 +240,61 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       }
       await new Promise((resolve) => setTimeout(resolve, 550))
 
-      const now = Date.now()
       const user: DemoUser = {
-        name: nameForEmail(email.trim()),
-        email: email.trim().toLowerCase(),
-        role: roleForEmail(email),
-        avatarUrl: readAvatarForEmail(email),
+        name: nameForEmail(normalizedEmail),
+        email: normalizedEmail,
+        role: registered ? 'QA User' : roleForEmail(normalizedEmail),
+        avatarUrl: readAvatarForEmail(normalizedEmail),
       }
-      const session: RefreshSession = {
-        refreshToken: randomToken(),
-        user,
-        absoluteExpiresAt: now + ABSOLUTE_SESSION_TTL_MS,
-        lastActivityAt: now,
-      }
-      writeSession(session)
       set({
         auth: {
           ...get().auth,
-          user,
-          accessToken: randomToken(),
-          accessExpiresAt: now + ACCESS_TTL_MS,
-          lastActivityAt: now,
+          ...signedInAuthState(user),
+        },
+      })
+    },
+    signUp: async (name, email, password) => {
+      const normalizedName = name.trim().replace(/\s+/g, ' ')
+      const normalizedEmail = email.trim().toLowerCase()
+      if (normalizedName.length < 2) {
+        throw new Error('Full name must be at least 2 characters.')
+      }
+      if (normalizedName.length > 60) {
+        throw new Error('Full name must be 60 characters or fewer.')
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        throw new Error('Enter a valid email address.')
+      }
+      if (normalizedEmail.endsWith('@flocash.local')) {
+        throw new Error(
+          '@flocash.local addresses are reserved for demo accounts. Use another email.'
+        )
+      }
+      if (password.length < 8) {
+        throw new Error('Password must be at least 8 characters.')
+      }
+      const users = readRegisteredUsers()
+      if (users[normalizedEmail]) {
+        throw new Error('An account with this email already exists.')
+      }
+      users[normalizedEmail] = {
+        name: normalizedName,
+        email: normalizedEmail,
+        passwordHash: await digestPassword(password),
+      }
+      writeRegisteredUsers(users)
+      writeDisplayNameOverride(normalizedEmail, normalizedName)
+      await new Promise((resolve) => setTimeout(resolve, 450))
+      const user: DemoUser = {
+        name: normalizedName,
+        email: normalizedEmail,
+        role: 'QA User',
+        avatarUrl: null,
+      }
+      set({
+        auth: {
+          ...get().auth,
+          ...signedInAuthState(user),
         },
       })
     },
@@ -265,10 +343,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       set({ auth: { ...current, user } })
     },
     changePassword: async (currentPassword, newPassword) => {
-      if (!get().auth.user) {
+      const currentUser = get().auth.user
+      if (!currentUser) {
         throw new Error('You must be signed in to change the password.')
       }
-      if (!(await passwordMatches(currentPassword))) {
+      if (!(await passwordMatches(currentPassword, currentUser.email))) {
         throw new Error('Current password is incorrect.')
       }
       if (newPassword.length < 8) {
@@ -277,10 +356,20 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       if (newPassword === currentPassword) {
         throw new Error('New password must be different from the current password.')
       }
-      window.sessionStorage.setItem(
-        PASSWORD_HASH_KEY,
-        await digestPassword(newPassword)
-      )
+      const normalizedEmail = currentUser.email.toLowerCase()
+      const users = readRegisteredUsers()
+      if (users[normalizedEmail]) {
+        users[normalizedEmail] = {
+          ...users[normalizedEmail],
+          passwordHash: await digestPassword(newPassword),
+        }
+        writeRegisteredUsers(users)
+      } else {
+        window.sessionStorage.setItem(
+          PASSWORD_HASH_KEY,
+          await digestPassword(newPassword)
+        )
+      }
     },
     refreshAccessToken: () => {
       const session = readSession()

@@ -127,11 +127,14 @@ type WorkflowCanvasProps = {
   onEdgesChange?: OnEdgesChange<Edge>
   onConnect?: (connection: Connection) => void
   onNodeClick?: (nodeId: string) => void
-  height?: number
+  onPaneClick?: () => void
+  /** Extra right padding so an in-diagram overlay panel does not cover nodes. */
+  reserveRight?: number
+  height?: number | string
   readOnly?: boolean
 }
 
-export function WorkflowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onNodeClick, height = 460, readOnly = false }: WorkflowCanvasProps) {
+export function WorkflowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onNodeClick, onPaneClick, reserveRight = 0, height = 460, readOnly = false }: WorkflowCanvasProps) {
   return (
     <div className="w-full bg-slate-50" style={{ height }}>
       <ReactFlow
@@ -142,6 +145,7 @@ export function WorkflowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onC
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onNodeClick={onNodeClick ? (_, node) => onNodeClick(node.id) : undefined}
+        onPaneClick={onPaneClick}
         nodesDraggable={!readOnly}
         nodesConnectable={!readOnly}
         elementsSelectable={!readOnly}
@@ -150,7 +154,7 @@ export function WorkflowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onC
         fitViewOptions={{
           padding: readOnly
             ? { top: 24, right: 20, bottom: 24, left: 20 }
-            : { top: 100, right: 20, bottom: 24, left: 20 },
+            : { top: 24, right: 20 + reserveRight, bottom: 24, left: 20 },
         }}
         proOptions={{ hideAttribution: true }}
         minZoom={0.4}

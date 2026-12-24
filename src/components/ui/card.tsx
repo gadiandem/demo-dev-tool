@@ -1,6 +1,11 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
+/**
+ * Header + content cards use the base py-6/gap-6 rhythm.
+ * Headerless info cards should add gap-0 py-0 and own their padding on
+ * CardContent (for example p-5 for metric cards, p-4 for compact info cards).
+ */
 function Card({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div

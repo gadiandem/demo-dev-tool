@@ -267,7 +267,7 @@ export function NewRunPage() {
         </TabsList>
       </Tabs>
 
-      <Card className="border-dashed shadow-none">
+      <Card className="gap-0 border-dashed py-0 shadow-none">
         <CardContent className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-semibold">

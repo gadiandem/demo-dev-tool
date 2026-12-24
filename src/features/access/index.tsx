@@ -25,7 +25,7 @@ export function AccessPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
+        <Card className="gap-0 py-0">
           <CardContent className="flex items-center gap-3 p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
               <KeyRound className="h-4 w-4" />
@@ -37,7 +37,7 @@ export function AccessPage() {
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="gap-0 py-0">
           <CardContent className="flex items-center gap-3 p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
               <UserCheck className="h-4 w-4" />
@@ -49,7 +49,7 @@ export function AccessPage() {
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="gap-0 py-0">
           <CardContent className="flex items-center gap-3 p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
               <ScrollText className="h-4 w-4" />

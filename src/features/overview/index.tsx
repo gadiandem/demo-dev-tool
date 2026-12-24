@@ -57,7 +57,7 @@ export function DashboardPage() {
         {metrics.map((metric) => {
           const Icon = metric.icon;
           return (
-            <Card key={metric.label}>
+            <Card key={metric.label} className="gap-0 py-0">
               <CardContent className="flex items-start justify-between p-5">
                 <div>
                   <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -147,7 +147,7 @@ export function DashboardPage() {
             {products
               .filter((product) => !product.available)
               .map((product) => (
-                <Card key={product.id} className="border-dashed bg-slate-50/60 shadow-none">
+                <Card key={product.id} className="gap-0 border-dashed bg-slate-50/60 py-0 shadow-none">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-200 text-[11px] font-bold text-slate-600">

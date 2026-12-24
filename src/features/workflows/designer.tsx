@@ -89,7 +89,7 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
   const [order, setOrder] = React.useState<string[]>(record.order)
   const [forceFail, setForceFail] = React.useState(false)
   const [form, setForm] = React.useState(defaultForm)
-  const [selectedId, setSelectedId] = React.useState<string | null>(record.steps[0]?.id ?? null)
+  const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [log, setLog] = React.useState<LogEvent[]>([])
   const [phase, setPhase] = React.useState<'idle' | 'running' | 'done'>('idle')
   const [paletteOpen, setPaletteOpen] = React.useState(true)
@@ -195,6 +195,7 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
       setOrder((prev) => [...prev, stepId])
       setSelectedId(stepId)
       setEditorOpen(true)
+      setPaletteOpen(false)
     },
     [nodes.length, setNodes],
   )
@@ -212,6 +213,7 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
     setEdges((eds) => eds.filter((e) => e.source !== selectedId && e.target !== selectedId))
     setOrder((prev) => prev.filter((n) => n !== selectedId))
     setSelectedId(null)
+    setEditorOpen(false)
   }, [selectedId, setNodes, setEdges])
 
   const updateSelected = React.useCallback(
@@ -262,19 +264,32 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
   const linked = listLinkedCases(record.id)
   const amount = (Number(form.price) || 0) * (Number(form.quantity) || 0)
   const maxNodeY = Math.max(0, ...nodes.map((node) => node.position.y))
-  const canvasHeight = Math.max(340, maxNodeY + 230)
+  const canvasHeight = `max(${Math.max(460, maxNodeY + 230)}px, clamp(460px, 56vh, 720px))`
   const decisionLabel = record.branch.decision ? stepById(record.branch.decision)?.label ?? 'decision' : ''
   const selectNode = (nodeId: string) => {
     setSelectedId(nodeId)
     setEditorOpen(true)
+    setPaletteOpen(false)
+  }
+  const openPalette = () => {
+    setPaletteOpen(true)
+    setEditorOpen(false)
+  }
+  const openEditor = () => {
+    setEditorOpen(true)
+    setPaletteOpen(false)
+  }
+  const closeCanvasPanels = () => {
+    setPaletteOpen(false)
+    setEditorOpen(false)
   }
 
   const palettePanel = paletteOpen ? (
-    <Card className="w-fit max-w-full border-slate-200 bg-background/95 shadow-lg backdrop-blur">
-      <CardContent className="flex flex-wrap items-center gap-1.5 p-2">
-        <div className="mr-1 border-r pr-3">
-          <div className="text-xs font-semibold">Palette</div>
-          <div className="text-[10px] text-muted-foreground">Add steps</div>
+    <Card className="w-fit max-w-full gap-0 border-slate-200 bg-background/95 py-0 shadow-lg backdrop-blur">
+      <CardContent className="flex flex-wrap items-center gap-1 p-1.5">
+        <div className="mr-0.5 border-r pr-2">
+          <div className="text-[11px] font-semibold">Palette</div>
+          <div className="text-[9px] text-muted-foreground">Add steps</div>
         </div>
         {kindOptions.map((kind) => {
           const Icon = kindIcon[kind.value]
@@ -284,10 +299,10 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 px-2 text-xs"
+              className="h-7 gap-1 px-1.5 text-[11px]"
               onClick={() => addStep(kind.value)}
             >
-              <Icon className="size-3.5" />
+              <Icon className="size-3" />
               {kind.label}
               <Plus className="size-3 text-muted-foreground" />
             </Button>
@@ -297,12 +312,12 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
           type="button"
           variant="ghost"
           size="icon"
-          className="size-8 shrink-0"
+          className="size-7 shrink-0"
           aria-label="Collapse palette"
           title="Collapse palette"
           onClick={() => setPaletteOpen(false)}
         >
-          <ChevronUp className="size-4" />
+          <ChevronUp className="size-3.5" />
         </Button>
       </CardContent>
     </Card>
@@ -311,61 +326,60 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
       type="button"
       variant="secondary"
       size="sm"
-      className="bg-background/95 shadow-lg backdrop-blur"
-      onClick={() => setPaletteOpen(true)}
+      className="h-7 bg-background/95 px-2 text-xs shadow-lg backdrop-blur"
+      onClick={openPalette}
     >
-      <Plus className="size-3.5" />
+      <Plus className="size-3" />
       Palette · Add steps
-      <ChevronDown className="size-3.5" />
+      <ChevronDown className="size-3" />
     </Button>
   )
 
   const editorPanel = (
     <Card
-      className="scrollbar-thin w-[320px] max-w-[calc(100vw-2rem)] overflow-y-auto border-slate-200 bg-background/95 shadow-xl backdrop-blur"
-      style={{ maxHeight: Math.max(260, canvasHeight - 24) }}
+      className="scrollbar-thin w-[300px] max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto overscroll-contain border-slate-200 bg-background/95 py-0 shadow-xl backdrop-blur"
+      style={{ maxHeight: '420px' }}
     >
-      <CardHeader className="pb-3">
+      <CardHeader className="px-3 py-2.5">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <CardTitle className="text-sm">Step editor</CardTitle>
-            <CardDescription>Select a node to edit it</CardDescription>
+            <CardTitle className="text-xs font-semibold">Step editor</CardTitle>
           </div>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7 shrink-0"
+            className="size-6 shrink-0"
             aria-label="Collapse step editor"
             title="Collapse step editor"
             onClick={() => setEditorOpen(false)}
           >
-            <ChevronUp className="size-4" />
+            <ChevronUp className="size-3.5" />
           </Button>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-3 pb-3 pt-0">
         {selected ? (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Badge variant="outline">{selected.kind}</Badge>
-              <Button variant="ghost" size="sm" onClick={deleteSelected}>
+              <Badge variant="outline" className="text-[10px]">{selected.kind}</Badge>
+              <Button variant="destructive" size="sm" className="h-7 px-2 text-[11px]" onClick={deleteSelected}>
                 <Trash2 className="mr-1 h-3.5 w-3.5" />
                 Delete
               </Button>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[11px]">Label</Label>
-              <Input value={selected.label} onChange={(e) => updateSelected({ label: e.target.value })} className="h-8 text-xs" />
+            <div className="space-y-1">
+              <Label className="text-[10px]">Label</Label>
+              <Input value={selected.label} onChange={(e) => updateSelected({ label: e.target.value })} className="h-7 text-[11px]" />
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[11px]">Sublabel</Label>
-              <Input value={selected.sublabel ?? ''} onChange={(e) => updateSelected({ sublabel: e.target.value })} className="h-8 text-xs" />
+            <div className="space-y-1">
+              <Label className="text-[10px]">Sublabel</Label>
+              <Input value={selected.sublabel ?? ''} onChange={(e) => updateSelected({ sublabel: e.target.value })} className="h-7 text-[11px]" />
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[11px]">Kind</Label>
+            <div className="space-y-1">
+              <Label className="text-[10px]">Kind</Label>
               <Select value={selected.kind} onValueChange={(v) => updateSelected({ kind: v as StepKind })}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="h-7 text-[11px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -375,9 +389,9 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[11px]">Description</Label>
-              <Textarea value={selected.description} onChange={(e) => updateSelected({ description: e.target.value })} className="min-h-[70px] text-xs" />
+            <div className="space-y-1">
+              <Label className="text-[10px]">Description</Label>
+              <Textarea value={selected.description} onChange={(e) => updateSelected({ description: e.target.value })} className="min-h-[54px] text-[11px]" />
             </div>
           </div>
         ) : (
@@ -392,14 +406,21 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
       type="button"
       variant="secondary"
       size="sm"
-      className="bg-background/95 shadow-lg backdrop-blur"
-      onClick={() => setEditorOpen(true)}
+      className="h-7 bg-background/95 px-2 text-xs shadow-lg backdrop-blur"
+      onClick={openEditor}
       title={selected ? `Edit ${selected.label}` : 'Open step editor'}
     >
-      <CircleDot className="size-3.5" />
+      <CircleDot className="size-3" />
       Step editor
-      {selected ? <span className="max-w-[120px] truncate font-normal text-muted-foreground">· {selected.label}</span> : null}
-      <ChevronDown className="size-3.5" />
+      {selected ? (
+        <>
+          {' '}
+          <span className="max-w-[120px] truncate font-normal text-muted-foreground">
+            · {selected.label}
+          </span>
+        </>
+      ) : null}
+      <ChevronDown className="size-3" />
     </Button>
   )
 
@@ -510,21 +531,24 @@ function WorkflowDesigner({ workflowId }: { workflowId: string }) {
           </CardHeader>
           <CardContent className="relative p-0">
             <WorkflowCanvas
+              key={editorOpen ? 'with-editor' : 'full-width'}
               nodes={nodes}
               edges={edges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
               onNodeClick={selectNode}
+              onPaneClick={closeCanvasPanels}
+              reserveRight={editorOpen ? 304 : 0}
               height={canvasHeight}
             />
             <div className="pointer-events-none absolute inset-0 z-20 hidden xl:block">
-              <div className="pointer-events-auto absolute left-3 top-3">{palettePanel}</div>
-              <div className="pointer-events-auto absolute right-3 top-3">
+              <div className="pointer-events-auto absolute left-2 top-2">{palettePanel}</div>
+              <div className="pointer-events-auto absolute right-2 top-2">
                 {editorOpen ? editorPanel : editorCollapsedButton}
               </div>
             </div>
-            <div className="space-y-3 border-t p-3 xl:hidden">
+            <div className="space-y-2 border-t p-2 xl:hidden">
               {palettePanel}
               {editorOpen ? editorPanel : editorCollapsedButton}
             </div>

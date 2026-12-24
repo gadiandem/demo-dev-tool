@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth-store'
 export function useAuth() {
   const user = useAuthStore((state) => state.auth.user)
   const signIn = useAuthStore((state) => state.auth.signIn)
+  const signUp = useAuthStore((state) => state.auth.signUp)
   const signOut = useAuthStore((state) => state.auth.signOut)
   const updateDisplayName = useAuthStore(
     (state) => state.auth.updateDisplayName
@@ -13,6 +14,7 @@ export function useAuth() {
   return {
     user,
     signIn,
+    signUp,
     signOut,
     updateDisplayName,
     updateAvatar,

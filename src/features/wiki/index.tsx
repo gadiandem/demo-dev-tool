@@ -45,7 +45,7 @@ const quickStart = [
   {
     icon: KeyRound,
     title: '1 · Sign in and identify your scope',
-    body: 'Open /sign-in and use a demo email and the demo password. The header badge shows the role and environment in effect. Use the avatar menu to open Profile for display name, profile image and password changes.',
+    body: 'Open /sign-in and enter a demo email with demo, or choose Sign Up to create a local QA User account with your name, email and password. New accounts are stored in this browser tab and sign in automatically. The header badge shows the role and environment in effect. Use the avatar menu to open Profile for display name, profile image and password changes.',
     tone: 'bg-sky-50 text-sky-700',
   },
   {
@@ -184,6 +184,10 @@ const faqs = [
     "Open Profile from the avatar menu to change it again. Because this is a tab-scoped demo, closing the tab also restores the default password: demo.",
   ],
   [
+    'How do I create an account?',
+    'Choose Sign Up below the Login button on /sign-in. Enter full name, email, password and confirm password; no other fields are required. The new QA User account signs in automatically and is kept in this browser tab, so closing the tab removes it. @flocash.local addresses are reserved for the built-in demo accounts; registered accounts use their own password and never receive Admin scope.',
+  ],
+  [
     'How do I change my profile image?',
     'Open Profile and use the Profile image card. Paste a direct image URL or upload a PNG, JPG or WebP file up to 2 MB, preview it, then save. The image updates the header, sidebar and profile card; a broken remote link falls back to initials.',
   ],
@@ -295,7 +299,7 @@ export function WikiPage() {
               {quickStart.map((step) => {
                 const Icon = step.icon
                 return (
-                  <Card key={step.title}>
+                  <Card key={step.title} className='gap-0 py-0'>
                     <CardContent className='p-5'>
                       <div
                         className={`mb-3 flex size-10 items-center justify-center rounded-xl ${step.tone}`}
@@ -317,7 +321,8 @@ export function WikiPage() {
               <AlertDescription>
                 Use <span className='font-mono'>qa.user@flocash.local</span> with
                 password <span className='font-mono'>demo</span>. This account has
-                QA scope, Ecom V1 + Ecom V2, and SANDBOX + STAGING.
+                QA scope, Ecom V1 + Ecom V2, and SANDBOX + STAGING. Alternatively
+                choose Sign Up to create your own local QA User account.
               </AlertDescription>
             </Alert>
           </section>
@@ -326,7 +331,7 @@ export function WikiPage() {
             <SectionHeading
               eyebrow='Who does what'
               title='Roles and scope in this demo'
-              description='You can sign in with another email to see its scope; the demo password is still demo. Role scope is simulated data, not a real backend security boundary.'
+              description='Demo accounts use the password demo and derive their role from the email. Self-registered accounts use their own password and receive QA User scope only. Role scope is simulated data, not a real backend security boundary.'
             />
             <div className='overflow-hidden rounded-2xl border'>
               <Table>

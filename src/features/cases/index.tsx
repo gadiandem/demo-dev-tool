@@ -321,7 +321,7 @@ function StatCard({
   tone: string;
 }) {
   return (
-    <Card>
+    <Card className="gap-0 py-0">
       <CardContent className="flex items-start gap-3 p-5">
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", tone)}>
           <Icon className="h-4 w-4" />

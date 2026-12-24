@@ -147,7 +147,7 @@ function Metric({
   tone: string;
 }) {
   return (
-    <Card>
+    <Card className="gap-0 py-0">
       <CardContent className="flex items-start gap-3 p-5">
         <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${tone}`}>
           <Icon className="h-4 w-4" />
@@ -175,4 +175,3 @@ function Rule({ number, title, body }: { number: string; title: string; body: st
     </div>
   );
 }
-

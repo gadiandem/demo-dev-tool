@@ -143,7 +143,7 @@ export function ProfilePage() {
       </Alert>
 
       <div className='grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]'>
-        <Card className='h-fit'>
+        <Card className='h-fit gap-0 py-0'>
           <CardContent className='p-6'>
             <div className='flex items-center gap-4'>
               <UserAvatar

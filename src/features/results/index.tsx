@@ -299,7 +299,7 @@ function ResultStat({
   tone: string;
 }) {
   return (
-    <Card>
+    <Card className="gap-0 py-0">
       <CardContent className="flex items-start justify-between p-5">
         <div>
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>

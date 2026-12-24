@@ -111,7 +111,7 @@ function RunDetailView({ run }: { run: Run }) {
     : [];
   const workflowEdges = workflow ? toEdges(workflow) : [];
   const workflowHeight = workflow
-    ? Math.max(300, Math.max(...workflow.steps.map((step) => step.y)) + 150)
+    ? `max(${Math.max(380, Math.max(...workflow.steps.map((step) => step.y)) + 180)}px, clamp(380px, 44vh, 560px))`
     : 320;
 
   return (

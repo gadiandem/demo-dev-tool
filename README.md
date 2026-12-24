@@ -22,6 +22,8 @@ Demo account (mock login):
 - Email: `qa.user@flocash.local`
 - Password: `demo`
 
+You can also create a local QA User account from **Sign Up** on the login card. It uses the basic name, email, password and confirm-password fields, signs in automatically, and is stored in this browser tab.
+
 > The demo does not call FloCash APIs, a backend OAuth2 token endpoint, Playwright or any hosted checkout page. Auth, runs and API data are simulated in the browser.
 
 The authenticated header is sticky: it hides while scrolling down and slides back on upward scroll, so the sidebar toggle, search, theme and profile controls remain reachable without returning to the top.
@@ -61,7 +63,7 @@ Open the avatar menu in the top-right header and choose **Profile** (`/profile`)
 - Profile image can be set from a direct HTTP(S) URL or an uploaded PNG/JPG/WebP. URLs must resolve to a real image; uploads are limited to 2 MB, must be at most 4096 px per side, and are center-cropped and resized to 512×512.
 - A saved profile image is stored per email in localStorage and appears immediately in the header avatar, sidebar account menu and profile card. Broken remote images fall back to the display-name initials. Removing the custom image clears the override.
 - The password form validates the current password, requires at least 8 characters, and confirms the new password.
-- Password changes are stored as a SHA-256 hash in `sessionStorage` for this browser tab only. Closing the tab restores the default password `demo`.
+- Password hashes are stored in `sessionStorage` for this browser tab only. Self-registered accounts keep their own password; demo accounts use the shared demo password and closing the tab restores `demo`.
 - Email and role are read-only mock fields; there is no profile backend.
 
 ## Test suites and reusable templates
@@ -81,7 +83,8 @@ See `docs/legacy-ecom-comparison.md` for the legacy `floecommerce`/`ecomv2` sour
 - **Workflows** (`/workflows`) has four canonical action-only graphs: one Ecom V1 hosted checkout flow (5 actions) and three Ecom V2 option flows (`NONE` 4, `H2H` 4, `3DS` 5 actions). Ecom V1 does not have option variants; low-level start/validation/evaluate/evidence blocks were removed from the built-in graphs.
 - The canonical legacy mapping is shared by About and Wiki from `src/services/demo/legacy-flow-reference.ts`: Ecom V1 (NONE) `/ecom/ecommerce.do` → `AcceptRequestController` → `OrderService.createOrder` → `PaymentService.guestPayment` with floecommerce JSPs and a host2host/redirect gateway; Ecom V2 `POST /v2/orders` → `OrderService(v2).createOrderV2` → `PaymentService(v2).guestPayment` with partner-processor / H2H gateway / 3DS MPI branches. About and Wiki also show the matching demo workflow blocks and source file:line evidence.
 - Each test case references a compatible workflow. Running the case captures a **Workflow snapshot** with every step marked Passed, Failed, Pending or Skipped and a log message. Clicking **View result** opens a full detail page at `/runs/<runId>` (not a side sheet) with a read-only workflow graph, coloured step nodes and the snapshot list. Failures show the failed checkpoint and error reason, while pending 3DS runs show where they wait.
-- The designer uses a full-width compact canvas. Palette and Step editor are collapsible floating panels over the canvas, and linked cases, scenario inputs and the run log sit below it.
+- The designer uses a taller responsive canvas: `clamp(460px, 56vh, 720px)` with extra room for multi-row content. Palette and Step editor are compact in-diagram overlays: Palette floats at top-left, while Step editor floats at top-right. Both collapse to small in-diagram chips. Clicking a block hides Palette and expands Step editor for that block; the diagram reserves right padding so the overlay does not cover nodes. The Step editor is capped at `max-height: 420px` with its own `overflow-y-auto` and `overscroll-contain`, so a very tall canvas cannot stretch the panel or create competing scroll areas. Clicking empty canvas collapses both panels to their chips and restores the full-width node fit. The Step editor's Delete button uses the destructive red style. Linked cases, scenario inputs and the run log still sit below the canvas.
+- Read-only workflow snapshots on result detail use `clamp(380px, 44vh, 560px)` with extra height for multi-row graphs, keeping the diagram balanced with its width.
 
 ## Temporarily hidden surfaces
 
@@ -103,6 +106,7 @@ The feature is isolated under `src/features/checkout-orders/` (route → page �
 ## Data tables and dynamic parameters
 
 - Long tables use the shared `TablePagination` component with page-size selection and first/previous/next/last controls. Filtered tables reset to page 1 when a filter changes.
+- Headerless information cards override the base `Card` outer `py-6 gap-6` with `gap-0 py-0` and keep padding on `CardContent` (`p-5` for metric/stat cards, `p-4` for compact info cards). This avoids stacking the base 24px vertical rhythm with the content padding; metric cards on Overview, Test results, Checkout orders, Test suites, Cases, Merchants, Environments, Dynamic parameters, Access and About now use a consistent ~40px total vertical footprint.
 - The result classification guide is no longer shown as a card on `/runs`; the full seven-state reference lives in the Wiki "Reading results" section and About "Data & states" through the shared `ResultClassificationReference` component.
 - Pagination is wired into Test results, Test cases, Merchant profiles, System config (dynamic and static), Roles, Access audit and Dynamic parameters.
 - Dynamic parameters row actions: **View** opens a read-only dialog, **Edit** updates the row, **Clone** opens the form with a unique `_COPY` key, and **Delete** asks for confirmation before removing the row from the demo store.
@@ -116,6 +120,7 @@ The feature is isolated under `src/features/checkout-orders/` (route → page �
   - refresh session in `sessionStorage` only
   - access 30m, refresh / absolute session 8h, idle 15m, proactive refresh at 2m
   - unauthenticated routes redirect to `/sign-in?redirect=...`; after login the user returns to the previous path
+  - **Sign Up** (`/sign-up`) creates a local QA User account with full name, email, password and confirmation, then signs in automatically. Accounts and password hashes live in `sessionStorage` for the tab; `@flocash.local` addresses stay reserved for demo accounts and self-registration never grants Admin scope. The login and registration cards share one centered white layout.
 - **Removed examples and unused third-party packages:** apps, chats, tasks, users, settings, auth examples, Clerk, Recharts, Faker, and external font requests. External brand icons were removed with the template demo assets. No external auth provider or SSO.
 - **Kept popular base libraries:** TanStack Router / Query / Table, axios, React Hook Form, zod, Radix UI primitives, lucide-react, sonner, Tailwind CSS.
 - **Server state:** TanStack Query is wired in `src/main.tsx` with a shared QueryClient. New data reads/mutations should use feature hooks + service modules (see `docs/ARCHITECTURE.md`).
@@ -125,7 +130,8 @@ The feature is isolated under `src/features/checkout-orders/` (route → page �
 
 | Route | Screen | Notes |
 |---|---|---|
-| `/sign-in` | Local OAuth2 login | Local mock OAuth2 flow; `/login` redirects here |
+| `/sign-in` | Login | Centered white card with logo + app title, Email + Password (with show/hide eye toggle), Login and Sign Up; local mock OAuth2 flow; `/login` redirects here |
+| `/sign-up` | Create account | Basic registration: full name, email, password, confirm password; creates a local QA User and signs in; redirects back to the safe return path |
 | `/` | Overview | Product cards, runtime snapshot, recent runs |
 | `/runs/new?product=ecom-v1` | Ecom V1 web run | Hosted checkout fields + Playwright mapping |
 | `/runs/new?product=ecom-v2` | Ecom V2 REST run | Adapter inputs + masked request preview |

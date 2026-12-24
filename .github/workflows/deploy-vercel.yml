@@ -22,7 +22,7 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      VITE_APP_ENVIRONMENT: ${{ vars.VITE_APP_ENVIRONMENT || 'PRODUCTION' }}
+      VITE_APP_ENVIRONMENT: ${{ vars.VITE_APP_ENVIRONMENT || 'SANDBOX' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

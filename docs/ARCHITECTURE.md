@@ -1,0 +1,148 @@
+# Flocash Demo Tool — architecture and contribution rules
+
+This project is based on the MIT-licensed `shadcn-admin-template` v2.2.1.
+The template's UI base, layout, providers, hooks and data-table utilities are kept for reuse;
+its example screens and Clerk integration were removed.
+
+## 1. The short version
+
+For any new screen, use this flow:
+
+```text
+TanStack route file
+  -> feature page (composition)
+    -> feature components (presentation)
+      -> feature custom hook (state / Query / URL / form orchestration)
+        -> feature API module (typed reads/writes)
+          -> HTTP service or demo repository
+            -> backend / demo data
+```
+
+The user's proposed `page -> component -> custom hook -> api service -> api backend`
+is a good baseline. The recommended refinement is to keep a **thin route layer**, put the page
+inside a **feature slice**, and use **TanStack Query** for server-state in the hook layer.
+Do not add a hook just to move a single `useState` line; hooks should own a use case, query,
+mutation or orchestration boundary.
+
+## 2. Directory ownership
+
+| Location | Owns | Must not own |
+|---|---|---|
+| `src/routes/**` | Route tree, `validateSearch`, `beforeLoad` guards, mapping to a feature page component | Markup, API calls, filter logic |
+| `src/features/<feature>/index.tsx` | Page composition and feature layout coordination | Fetching, `axios`/`fetch`, token storage, large derived datasets |
+| `src/features/<feature>/components/**` | Presentational feature components; props in, events out | Direct API/service calls, browser storage |
+| `src/features/<feature>/hooks/**` | Query/mutation hooks, form/filter state, URL state, derived view models | Raw transport details, unrelated features |
+| `src/features/<feature>/api/**` | Typed service functions and DTO mapping; the only place that calls the transport layer | React hooks, JSX, toasts |
+| `src/services/**` | Cross-cutting transport/repository boundary | UI concerns |
+| `src/components/ui/**` | shadcn/Radix primitives and purely presentational variants | Business logic |
+| `src/components/layout/**` | App shell, sidebar, header, nav, layout providers | Feature-specific data fetching |
+| `src/components/docs/**` | Shared documentation chrome: Archify iframe frame, page table of contents | Feature-specific guide content |
+| `src/stores/**` | Small global client state (auth/session) | Remote collection caches (use TanStack Query) |
+| `src/hooks/**` | Reusable generic hooks | Feature-specific business rules |
+
+Cross-feature imports should go through a public `index.ts` or a shared module in `components`, `lib`, or `hooks`.
+Avoid deep relative imports across features.
+
+### Documentation as a feature
+
+- `/wiki` (`src/features/wiki`) is the role-based user guide: quick start, roles, feature map, run flow, dynamic parameters, FAQ.
+- `/about` (`src/features/about`) is the system blueprint: as-built and target architecture, capability map, SDLC playbook, code flow, data/state, security and limits.
+- Validated Archify HTML diagrams are copied to `public/diagrams/`; candidates and receipts stay in `.archify/wiki-about-*` at the workspace root.
+- When a new screen, role, data boundary or security guardrail changes, update the relevant Wiki/About section and diagram in the same change.
+
+## 3. Modern React conventions
+
+1. **Server state belongs to TanStack Query.**
+   Queries/mutations live in feature hooks; components do not run `useEffect` solely to fetch data.
+2. **Global client state is small.**
+   Zustand is used for auth/session. Do not put lists of results, cases or categories in a global store.
+3. **Forms use React Hook Form + Zod** (available in the base) when they are more than a couple of inputs.
+4. **URL state is typed.**
+   Route search is validated with Zod in `src/features/<feature>/schemas.ts` and read through
+   `getRouteApi(...).useSearch()` / `useNavigate()`.
+5. **Components render; hooks decide.**
+   Filtering, sorting, empty-state selection and permission checks belong in a hook or selector,
+   not inline in JSX. Keep event handlers small.
+6. **Route files stay thin.**
+   `createFileRoute` is for route configuration, not a second page component.
+7. **No fetch/axios in components and no direct import of `services/demo/mock-db` from new UI code.**
+   Add an api module and a hook first. The demo repository is temporary and should be replaceable.
+8. **Auth is a boundary.**
+   Use `useAuth()` / `useAuthStore` and the route guard. Never read or write tokens from feature components.
+9. **Prefer composition to new dependencies.** Use existing shadcn primitives, lucide icons,
+   TanStack and Radix. Any new dependency needs a security/maintenance reason and an owner.
+10. **Keep focus.** One PR/feature should not mix a routing migration, a design rewrite and a new dependency.
+11. **Paginate long tables.** Use `useTablePagination` + `TablePagination` from the shared layer, give the table a meaningful `itemLabel`, and pass a `resetKey` for active filters. Confirm destructive row actions.
+
+## 4. Recommended pattern for a new feature
+
+```text
+src/routes/_authenticated/invoices.tsx
+src/features/invoices/
+  index.tsx                     # page composition
+  schemas.ts                    # zod search/form schema
+  components/
+    invoice-list.tsx
+    invoice-detail-sheet.tsx
+  hooks/
+    use-invoices.ts              # useQuery / useMutation / filters
+  api/
+    invoices.api.ts              # listInvoices(), getInvoice(), ...
+  types.ts
+```
+
+The hook calls the feature api module. The api module either uses
+`@/services/http` (future backend integration) or `@/services/demo/mock-db` while this is a mock demo.
+The page and components never know which one is used.
+
+### Example flow
+
+```text
+user changes a filter
+ -> page passes value to feature component
+   -> component calls hook setter
+     -> hook updates typed URL search
+       -> TanStack Query key changes
+         -> api service reads/writes backend
+           -> hook returns data / pending / error
+             -> component renders
+```
+
+## 5. Security and dependency rules after the template migration
+
+- **Removed:** Clerk (`@clerk/react`), Clerk screens/assets, social-login example buttons,
+  template example features (apps/chats/tasks/users/settings), Recharts (unused), Faker (dev),
+  external Google Fonts requests.
+- **Kept because they are common base libraries:** TanStack Router/Query/Table,
+  React Hook Form, zod, axios, Radix UI, lucide-react, sonner, Tailwind CSS.
+- No SSO, no external identity provider. Local OAuth2 is simulated in this demo.
+- Access token is held in memory only. The refresh session is in `sessionStorage`; never store tokens in `localStorage`.
+- Idle timeout is 15 minutes; redirect to `/sign-in?redirect=...` and return to the original path after login.
+- Do not add an external script (analytics, chat widget, remote fonts, pixels) without Security/Product approval.
+- Treat API data as untrusted: validate it with Zod at the service/route boundary when integrating a real backend.
+- Do not use `dangerouslySetInnerHTML` for API-provided or user-provided content.
+
+## 6. Migration status and how to continue
+
+Current migration:
+
+- `react-router-dom` route tree replaced by **TanStack Router** file routes.
+- Template layout/sidebar/theme/search/theme providers and shadcn/ui base kept.
+- Clerk removed; auth moved to a typed Zustand session store + `useAuth` / `useSessionWatch` hooks.
+- Screens live in `src/features/<feature>/index.tsx`.
+- `results` and `dynamic-params` are the reference feature slices for hooks/services;
+  other existing screens may still read the demo repository directly while they are being touched.
+- Before changing an existing feature's data flow, move that feature's reads/writes behind
+  `api/` + `hooks/` instead of adding more direct repository imports.
+
+The goal is not a one-off folder rename. Any new screen must enter through the route file and respect the
+layer rules above. If a feature does not have those layers, add the missing boundary first.
+
+## 7. Repository conventions
+
+- **Language:** source code, UI copy, comments, documentation, commit-friendly notes and generated artifacts are English-only. Chat replies may follow the user's language.
+- **Package manager:** npm with Node 22; `package-lock.json` is the lockfile. Use `npm install`, `npm run dev`, `npm run build`, `npm run lint` and `npm ci` in CI. Do not add `pnpm-lock.yaml` or `pnpm-workspace.yaml`.
+- **Package metadata:** `packageManager` in `package.json` pins the npm major/minor line used for the lockfile.
+- **Brand:** reuse `BrandIcon` for icon-only surfaces and `BrandLockup` for mark + wordmark + environment. Do not recreate text-only placeholder marks; use the split assets in `src/assets/brand/`.
+- **Environment badge:** `VITE_APP_ENVIRONMENT` drives the visible environment label (`SANDBOX`, `STAGING`, `SECURE`, `PRODUCTION`, `DEVELOPMENT`; default `SANDBOX`). Keep favicon/tab assets icon-only.
+- **Profile image:** resolve URLs/files in the profile feature before saving; do not store raw uploads. Uploaded images are validated, center-cropped and resized before storage. Avatar overrides live in a per-email localStorage map (not tokens); all avatar surfaces use the shared `UserAvatar` component.

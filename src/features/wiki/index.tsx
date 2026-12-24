@@ -1,0 +1,606 @@
+import { Link } from '@tanstack/react-router'
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  CircleHelp,
+  Compass,
+  KeyRound,
+  Play,
+  Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
+} from 'lucide-react'
+import { ArchifyFrame } from '@/components/docs/archify-frame'
+import { DocsToc } from '@/components/docs/docs-toc'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+
+const toc = [
+  { id: 'quick-start', label: 'Quick start' },
+  { id: 'roles', label: 'Roles & scope' },
+  { id: 'features', label: 'Feature map' },
+  { id: 'run-flow', label: 'Run flow' },
+  { id: 'parameters', label: 'Dynamic parameters' },
+  { id: 'results', label: 'Reading results' },
+  { id: 'session', label: 'Session & safety' },
+  { id: 'faq', label: 'FAQ' },
+]
+
+const quickStart = [
+  {
+    icon: KeyRound,
+    title: '1 · Sign in and identify your scope',
+    body: 'Open /sign-in and use a demo email and the demo password. The header badge shows the role and environment in effect. Use the avatar menu to open Profile for display name, profile image and password changes.',
+    tone: 'bg-sky-50 text-sky-700',
+  },
+  {
+    icon: Play,
+    title: '2 · Choose a product and scope',
+    body: 'Open New run and select Ecom V1 or Ecom V2, the environment, merchant account, and a test case. Only in-scope choices appear.',
+    tone: 'bg-teal-50 text-teal-700',
+  },
+  {
+    icon: ShieldCheck,
+    title: '3 · Run a simulation and read the evidence',
+    body: 'Click Review & run → Run in SANDBOX → view the result. Check the classification, expected/actual values, assertions, and evidence before concluding.',
+    tone: 'bg-emerald-50 text-emerald-700',
+  },
+  {
+    icon: SlidersHorizontal,
+    title: '4 · Configure the options you need',
+    body: 'When an environment, service, merchant, or option is missing, open Administration to configure it or ask an Admin. This is the setup step for every run.',
+    tone: 'bg-amber-50 text-amber-700',
+  },
+]
+
+const roles = [
+  {
+    role: 'QA User',
+    account: 'qa.user@flocash.local',
+    scope: 'SANDBOX, STAGING · Ecom V1 + V2',
+    can: 'Create runs, view/edit cases and suites, manage own merchant profiles, and view reports.',
+  },
+  {
+    role: 'Administrator',
+    account: 'qa.admin@flocash.local',
+    scope: 'SANDBOX, STAGING, SECURE · both services',
+    can: 'Manage environments, system config, roles, access, and audit. Do not use this account for everyday runs.',
+  },
+  {
+    role: 'Merchant A',
+    account: 'merchant-a@flocash.local',
+    scope: 'SANDBOX · Ecom V2',
+    can: 'Run within the Ecom V2 sandbox; view cases and merchant profiles owned by this account.',
+  },
+  {
+    role: 'Merchant B',
+    account: 'merchant-b@flocash.local',
+    scope: 'SANDBOX · Ecom V1',
+    can: 'Run within the Ecom V1 sandbox; view cases and merchant profiles owned by this account.',
+  },
+  {
+    role: 'Product Approver',
+    account: 'product.owner@flocash.local',
+    scope: 'SANDBOX, STAGING · both services',
+    can: 'Approve access requests and view reports. Useful for checking the Product/BA experience.',
+  },
+]
+
+const featureGroups = [
+  {
+    title: 'Workspace — run & review results',
+    subtitle: 'For QA, Merchant, and Product roles during day-to-day work.',
+    icon: Compass,
+    tone: 'bg-teal-50 text-teal-700',
+    items: [
+      ['Overview', '/', 'Product snapshot: available products, recent runs, runtime snapshot.'],
+      ['New run', '/runs/new', 'Choose Ecom V1/V2, environment, merchant, and case, then run a simulation.'],
+      ['Test results', '/runs', 'Run history, filters, classification, assertions, and evidence. Supports deep links with ?run=RUN-…'],
+      ['Suites', '/suites', 'Regression bundles by product/environment with pass/fail/skip summary.'],
+      ['Runtime blueprint', '/runtime', 'Runtime design: OAuth2, cache, queue, V1/V2 adapters, and guardrails.'],
+    ],
+  },
+  {
+    title: 'Administration — configure & govern',
+    subtitle: 'For Admin, QA lead, or anyone preparing demo data.',
+    icon: Settings2,
+    tone: 'bg-sky-50 text-sky-700',
+    items: [
+      ['Test case library', '/cases', 'Search and filter test cases, visibility, version history, editor, and related results.'],
+      ['Environments', '/admin/environments', 'Environment registry, services, risk, and allowed status.'],
+      ['Merchant profiles', '/admin/merchants', 'Account-owned merchant profiles: service, environment, Active status.'],
+      ['System config', '/admin/system-config', 'Environment-scoped dynamic config plus static values; secrets are never stored.'],
+      ['Dynamic parameters', '/admin/dynamic-params', 'Manage the flocash_category dictionary: currency, service, payment_option, country.'],
+      ['Roles & permissions', '/admin/roles', 'Account × environment × service × feature matrix to understand who can do what.'],
+      ['Access & OAuth2', '/access', 'Demo accounts, OAuth2 clients, access requests, audit, and session policy.'],
+    ],
+  },
+  {
+    title: 'Documentation & assistance',
+    subtitle: 'Starting point for new members and roles that need context.',
+    icon: BookOpen,
+    tone: 'bg-violet-50 text-violet-700',
+    items: [
+      ['Wiki / user guide', '/wiki', 'Role-based usage guide, run flow, and FAQ.'],
+      ['About & architecture', '/about', 'As-built/target architecture, feature map, SDLC, and limits.'],
+      ['AI assistant', '/assistant', 'Phase 5 placeholder, flag off. No real AI assistant yet.'],
+    ],
+  },
+]
+
+const parameters = [
+  ['currency / currency_code', 'New run', 'Currency choices in the run form.'],
+  ['payment_option / payment_option', 'New run', 'Payment option for Ecom V2.'],
+  ['service / service_code', 'Test results', 'Source for the service filter.'],
+  ['country / country_code', 'Catalog', 'Country catalog for other selectors.'],
+]
+
+const faqs = [
+  [
+    "Why don't I see a merchant when creating a run?",
+    'The merchant must be owned by this account, match the service + environment, and be Active. Check Merchant profiles; admin access does not bypass ownership.',
+  ],
+  [
+    'Why is the service, currency, or payment option list empty?',
+    'Check Dynamic parameters: the row needs the right table_name + field_name, active status, and a valid order. New run reads currency/payment_option; Test results reads service.',
+  ],
+  [
+    'I added data, but it disappeared after reload?',
+    'Correct. This is an in-memory demo; reloading resets the mock repository. There is no backend or real database yet.',
+  ],
+  [
+    'Why was I redirected to the sign-in page?',
+    'Your session expired or was idle for more than 15 minutes. Sign in again and the app returns to the previous path if it is safe.',
+  ],
+  [
+    'I am an Admin, but I can still see the Workspace menu?',
+    'The demo shows the full menu for review. Role scope filters data choices and availability, not real route-level security. A production backend must enforce permissions.',
+  ],
+  [
+    'Does a run call the FloCash API or open a real browser?',
+    'No. Run in SANDBOX is a browser-side simulation; it does not call FloCash APIs, OAuth2 providers, Playwright, or a real checkout.',
+  ],
+  [
+    'I changed my demo password. How do I restore the default?',
+    "Open Profile from the avatar menu to change it again. Because this is a tab-scoped demo, closing the tab also restores the default password: demo.",
+  ],
+  [
+    'How do I change my profile image?',
+    'Open Profile and use the Profile image card. Paste a direct image URL or upload a PNG, JPG or WebP file up to 2 MB, preview it, then save. The image updates the header, sidebar and profile card; a broken remote link falls back to initials.',
+  ],
+]
+
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+}) {
+  return (
+    <div className='mb-4'>
+      <div className='text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-700'>
+        {eyebrow}
+      </div>
+      <h2 className='mt-1 text-2xl font-bold tracking-tight text-slate-950'>{title}</h2>
+      <p className='mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground'>
+        {description}
+      </p>
+    </div>
+  )
+}
+
+export function WikiPage() {
+  return (
+    <div className='space-y-8'>
+      <section className='relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 px-6 py-8 text-white sm:px-9 lg:px-10 lg:py-10'>
+        <div
+          aria-hidden='true'
+          className='demo-grid pointer-events-none absolute inset-0 opacity-60'
+        />
+        <div className='relative max-w-3xl'>
+          <Badge
+            variant='outline'
+            className='border-white/20 bg-white/5 text-teal-200'
+          >
+            <BookOpen className='me-1 size-3.5' />
+            User guide
+          </Badge>
+          <h1 className='mt-4 text-3xl font-bold tracking-tight sm:text-4xl'>
+            Flocash Demo Tool — Operations Wiki
+          </h1>
+          <p className='mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base'>
+            One place for QA, Admin, Merchant, and Product members to understand
+            where they are, what they can select, what needs configuring, and how
+            to read a result. Start with a small run, then open a diagram when you
+            need the full flow.
+          </p>
+          <div className='mt-6 flex flex-wrap gap-2'>
+            <Button asChild>
+              <a href='#quick-start'>
+                Quick start
+                <ArrowRight />
+              </a>
+            </Button>
+            <Button
+              asChild
+              variant='secondary'
+              className='border border-white/15 bg-white/10 text-white hover:bg-white/20 hover:text-white'
+            >
+              <Link to='/about'>About & system architecture</Link>
+            </Button>
+          </div>
+          <div className='mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400'>
+            <span>For every team role</span>
+            <span>·</span>
+            <span>Demo 0.5.0</span>
+            <span>·</span>
+            <span>Updated 24 Dec 2026</span>
+          </div>
+        </div>
+      </section>
+
+      <div className='grid gap-8 xl:grid-cols-[230px_minmax(0,1fr)]'>
+        <aside className='min-w-0'>
+          <div className='xl:sticky xl:top-6'>
+            <DocsToc items={toc} />
+            <div className='mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950'>
+              <strong>Quick reminder:</strong> this is an in-memory demo. Do not
+              enter real payment details, secrets, or customer data.
+            </div>
+          </div>
+        </aside>
+
+        <div className='min-w-0 space-y-12'>
+          <section id='quick-start' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Start in four steps'
+              title='From sign-in to evidence in one pass'
+              description='Every step has something you can observe. If step 2 has no choices, go back to configuration in step 4 or ask an Admin.'
+            />
+            <div className='grid gap-4 md:grid-cols-2'>
+              {quickStart.map((step) => {
+                const Icon = step.icon
+                return (
+                  <Card key={step.title}>
+                    <CardContent className='p-5'>
+                      <div
+                        className={`mb-3 flex size-10 items-center justify-center rounded-xl ${step.tone}`}
+                      >
+                        <Icon className='size-5' />
+                      </div>
+                      <div className='font-semibold'>{step.title}</div>
+                      <p className='mt-1.5 text-sm leading-relaxed text-muted-foreground'>
+                        {step.body}
+                      </p>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+            <Alert variant='info' className='mt-5'>
+              <CircleHelp className='size-4' />
+              <AlertTitle>Account to start with</AlertTitle>
+              <AlertDescription>
+                Use <span className='font-mono'>qa.user@flocash.local</span> with
+                password <span className='font-mono'>demo</span>. This account has
+                QA scope, Ecom V1 + Ecom V2, and SANDBOX + STAGING.
+              </AlertDescription>
+            </Alert>
+          </section>
+
+          <section id='roles' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Who does what'
+              title='Roles and scope in this demo'
+              description='You can sign in with another email to see its scope; the demo password is still demo. Role scope is simulated data, not a real backend security boundary.'
+            />
+            <div className='overflow-hidden rounded-2xl border'>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className='w-[170px]'>Role</TableHead>
+                    <TableHead className='w-[190px]'>Demo account</TableHead>
+                    <TableHead>Scope & main responsibilities</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {roles.map((item) => (
+                    <TableRow key={item.account}>
+                      <TableCell className='align-top'>
+                        <Badge variant='secondary'>{item.role}</Badge>
+                      </TableCell>
+                      <TableCell className='align-top font-mono text-xs text-muted-foreground'>
+                        {item.account}
+                      </TableCell>
+                      <TableCell className='align-top'>
+                        <div className='text-sm font-medium'>{item.scope}</div>
+                        <div className='mt-1 text-xs leading-relaxed text-muted-foreground'>
+                          {item.can}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <p className='mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground'>
+              <Users className='mt-0.5 size-4 shrink-0' />
+              <span>
+                New member tip: start with QA User to see the main flow; then try
+                Admin to understand configuration and Product Approver to see the
+                approver's perspective.
+              </span>
+            </p>
+          </section>
+
+          <section id='features' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Feature map'
+              title='Capability map and where to start'
+              description='The tree below shows the available capability groups. Click a name in the list to open its screen; the map does not show call order.'
+            />
+            <ArchifyFrame
+              title='Flocash Demo Tool — Capability Map'
+              description='Capability map of the demo: Workspace for running and reviewing evidence, Administration for configuration and access, Documentation for onboarding, and Assistance as a placeholder.'
+              src='/diagrams/07-feature-capability-map.html'
+              height={2120}
+            />
+            <div className='mt-5 grid gap-4 lg:grid-cols-3'>
+              {featureGroups.map((group) => {
+                const Icon = group.icon
+                return (
+                  <Card key={group.title}>
+                    <CardHeader className='pb-3'>
+                      <div
+                        className={`mb-2 flex size-9 items-center justify-center rounded-lg ${group.tone}`}
+                      >
+                        <Icon className='size-4' />
+                      </div>
+                      <CardTitle className='text-base'>{group.title}</CardTitle>
+                      <p className='text-xs leading-relaxed text-muted-foreground'>
+                        {group.subtitle}
+                      </p>
+                    </CardHeader>
+                    <CardContent className='space-y-2.5'>
+                      {group.items.map(([name, href, description]) => (
+                        <div key={href}>
+                          <a
+                            href={href}
+                            className='text-sm font-medium text-teal-700 underline-offset-4 hover:underline'
+                          >
+                            {name}
+                          </a>
+                          <p className='text-xs leading-relaxed text-muted-foreground'>
+                            {description}
+                          </p>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          </section>
+
+          <section id='run-flow' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='End-to-end user flow'
+              title='From configuration to a run with evidence'
+              description='This is the target business flow: Admin prepares configuration; a user within scope selects environment, merchant, and case, then runs; results must be classified unambiguously. The backend portion is target design and is not connected in this demo.'
+            />
+            <ArchifyFrame
+              title='From Configuration to a Test Case Run'
+              description='Who configures what first, what is selected when creating a run, which guardrail blocks a request, and what evidence is produced.'
+              src='/diagrams/02-business-workflow.html'
+              height={1200}
+            />
+            <div className='mt-5 grid gap-4 md:grid-cols-3'>
+              <Card>
+                <CardHeader className='pb-2'>
+                  <CardTitle className='flex items-center gap-2 text-base'>
+                    <CheckCircle2 className='size-4 text-teal-700' />
+                    Before running
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className='text-sm leading-relaxed text-muted-foreground'>
+                  Check the environment, service, merchant account, and saved case.
+                  If a choice is wrong, return to configuration instead of forcing a
+                  run.
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className='pb-2'>
+                  <CardTitle className='flex items-center gap-2 text-base'>
+                    <Play className='size-4 text-teal-700' />
+                    While running
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className='text-sm leading-relaxed text-muted-foreground'>
+                  Review the execution plan and masked request preview, then run the
+                  simulation. You can use View result to open the run detail right
+                  after.
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className='pb-2'>
+                  <CardTitle className='flex items-center gap-2 text-base'>
+                    <ShieldCheck className='size-4 text-teal-700' />
+                    After running
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className='text-sm leading-relaxed text-muted-foreground'>
+                  Read the classification, expected/actual values, assertions, and
+                  evidence. Only Passed is a real pass; Pending/Incomplete/Unknown
+                  are not conclusive.
+                </CardContent>
+              </Card>
+            </div>
+          </section>
+
+          <section id='parameters' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Administration'
+              title='One dictionary table, many consumers'
+              description='Dynamic parameters manage flocash_category rows. One row can feed several screens; changing order or active state changes the order and availability of choices. Use the row actions to view, edit, clone or delete; delete always asks for confirmation.'
+            />
+            <div className='overflow-hidden rounded-2xl border'>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>table_name / field_name</TableHead>
+                    <TableHead>Affects</TableHead>
+                    <TableHead>Notes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {parameters.map(([field, screen, note]) => (
+                    <TableRow key={field}>
+                      <TableCell className='font-mono text-xs'>{field}</TableCell>
+                      <TableCell>
+                        <Badge variant='outline'>{screen}</Badge>
+                      </TableCell>
+                      <TableCell className='text-sm text-muted-foreground'>
+                        {note}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <Alert variant='warning' className='mt-4'>
+              <SlidersHorizontal className='size-4' />
+              <AlertTitle>Added a row but the dropdown did not change?</AlertTitle>
+              <AlertDescription>
+                Check the exact table_name/field_name pair, Active status, and order.
+                Reopen the target screen after saving; if it is still missing, see
+                the FAQ below.
+              </AlertDescription>
+            </Alert>
+          </section>
+
+          <section id='results' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Reading results'
+              title='Do not infer a verdict from a colored dot'
+              description='Every run has a result class, assertions, and evidence. Understand the states before reporting pass/fail to the team.'
+            />
+            <ArchifyFrame
+              title='Run Lifecycle and Result States'
+              description='The lifecycle of a run and the states Passed, Failed, Pending, Incomplete, Skipped, Unknown, and Tool error.'
+              src='/diagrams/05-run-lifecycle.html'
+              height={950}
+            />
+            <div className='mt-5 grid gap-4 md:grid-cols-2'>
+              <Card>
+                <CardContent className='p-5 text-sm leading-relaxed text-muted-foreground'>
+                  <strong className='text-foreground'>Passed</strong> only when the
+                  expected outcome matches and every assertion passes. This is the
+                  only state counted as a pass.
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className='p-5 text-sm leading-relaxed text-muted-foreground'>
+                  <strong className='text-foreground'>Failed</strong> is a business
+                  failure when at least one assertion fails. The other states are
+                  not enough to conclude pass.
+                </CardContent>
+              </Card>
+            </div>
+            <p className='mt-4 text-sm text-muted-foreground'>
+              Need detail? Open{' '}
+              <Link to='/runs' className='font-medium text-teal-700 underline-offset-4 hover:underline'>
+                Test results
+              </Link>{' '}
+              and choose a row, or use the query <code>?run=RUN-…</code>. See also{' '}
+              <Link to='/about' className='font-medium text-teal-700 underline-offset-4 hover:underline'>
+                About & architecture
+              </Link>{' '}
+              for the sequence and entity diagrams.
+            </p>
+          </section>
+
+          <section id='session' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Session & safety'
+              title='What to remember about data and sign-in'
+              description='The demo simulates local OAuth2 and does not store long-lived tokens in localStorage. It is still synthetic data—never use real payment information.'
+            />
+            <div className='grid gap-4 md:grid-cols-3'>
+              <Card>
+                <CardHeader className='pb-2'>
+                  <CardTitle className='text-base'>Tokens & session</CardTitle>
+                </CardHeader>
+                <CardContent className='text-sm leading-relaxed text-muted-foreground'>
+                  Access token in memory; refresh session in sessionStorage. Access
+                  30 minutes, session 8 hours, idle 15 minutes, proactive refresh 2
+                  minutes before expiry.
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className='pb-2'>
+                  <CardTitle className='text-base'>No SSO/Clerk</CardTitle>
+                </CardHeader>
+                <CardContent className='text-sm leading-relaxed text-muted-foreground'>
+                  There is no Clerk, SSO, or third-party identity provider. OAuth2 is
+                  simulated in the browser only.
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className='pb-2'>
+                  <CardTitle className='text-base'>Do not enter real data</CardTitle>
+                </CardHeader>
+                <CardContent className='text-sm leading-relaxed text-muted-foreground'>
+                  Do not enter card numbers, passwords, secrets, or customer data.
+                  Demo data is in-memory and can reset at any time.
+                </CardContent>
+              </Card>
+            </div>
+          </section>
+
+          <section id='faq' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Quick answers'
+              title='Frequently asked questions'
+              description='Common situations when reviewing the demo or onboarding new members.'
+            />
+            <div className='space-y-3'>
+              {faqs.map(([question, answer]) => (
+                <details
+                  key={question}
+                  className='group rounded-xl border bg-card px-4 py-3 open:bg-muted/30'
+                >
+                  <summary className='cursor-pointer list-none font-medium marker:hidden'>
+                    <span className='flex items-start justify-between gap-4'>
+                      <span>{question}</span>
+                      <span className='text-lg leading-none text-muted-foreground transition-transform group-open:rotate-45'>
+                        +
+                      </span>
+                    </span>
+                  </summary>
+                  <p className='mt-3 max-w-4xl text-sm leading-relaxed text-muted-foreground'>
+                    {answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}

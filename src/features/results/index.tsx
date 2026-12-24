@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
-import { RunDetailSheet } from "@/features/results/components/run-detail-sheet";
 import { ResultBadge } from "@/features/results/components/result-badge";
 import { useResultHistory } from "@/features/results/hooks/use-result-history";
 import { TablePagination } from "@/components/data-table/table-pagination";
@@ -37,16 +36,6 @@ const resultOptions: Array<"all" | RunResultClass> = [
   "Tool error",
 ];
 
-const classificationGuide: Array<{ result: RunResultClass; description: string }> = [
-  { result: "Passed", description: "Expected outcome matched and every assertion passed." },
-  { result: "Failed", description: "At least one assertion failed; this is a business verdict." },
-  { result: "Pending", description: "An asynchronous challenge or payment is not yet final." },
-  { result: "Incomplete", description: "The run ended before all steps or assertions were evaluated." },
-  { result: "Skipped", description: "Not executed because capability or scope did not allow it." },
-  { result: "Unknown", description: "The provider outcome is ambiguous and needs manual review." },
-  { result: "Tool error", description: "Adapter or runner failure — not a business fail verdict." },
-];
-
 export function RunsPage() {
   const {
     runs,
@@ -68,10 +57,7 @@ export function RunsPage() {
     failedCount,
     notPassedCount,
     filtersActive,
-    selectedRun,
-    sheetOpen,
     openRun,
-    closeRun,
     resetFilters,
   } = useResultHistory();
   const resultPagination = useTablePagination(filtered, {
@@ -116,24 +102,6 @@ export function RunsPage() {
         <ResultStat label="Failed" value={String(failedCount)} detail="business assertion failed" icon={XCircle} tone="bg-red-50 text-red-700" />
         <ResultStat label="Not passed" value={String(notPassedCount)} detail="pending, incomplete, skipped or review" icon={Clock3} tone="bg-amber-50 text-amber-700" />
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Result classification</CardTitle>
-          <CardDescription>
-            The classification is derived from expected vs actual plus assertion evaluation. Only <b>Passed</b> counts
-            as a pass.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {classificationGuide.map((item) => (
-            <div key={item.result} className="rounded-lg border bg-white p-3">
-              <ResultBadge result={item.result} />
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{item.description}</p>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
 
       <Card>
         <CardHeader className="pb-4">
@@ -271,15 +239,14 @@ export function RunsPage() {
                         <div className="mt-0.5 text-[10px] text-muted-foreground">{run.duration}</div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            openRun(run);
-                          }}
-                        >
-                          View result
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link
+                            to="/runs/$runId"
+                            params={{ runId: run.id }}
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            View result
+                          </Link>
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -314,8 +281,6 @@ export function RunsPage() {
         Evidence is stored per run and masked. Open a result to see the expected vs actual outcome, assertion list,
         step trace, reference and adapter evidence. New simulated runs stay in the in-memory demo store until reload.
       </div>
-
-      <RunDetailSheet run={selectedRun} open={sheetOpen} onOpenChange={closeRun} />
     </div>
   );
 }

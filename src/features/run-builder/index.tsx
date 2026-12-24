@@ -3,20 +3,17 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
+  BookmarkPlus,
   Braces,
   Check,
   CheckCircle2,
   Clock3,
   ExternalLink,
   Globe,
-  KeyRound,
   Loader2,
   MonitorPlay,
   Play,
   Server,
-  Settings2,
-  ShieldCheck,
-  Workflow,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResultBadge } from "@/features/results/components/result-badge";
@@ -46,8 +43,16 @@ import {
   testCases,
   type Product,
   type Run,
-} from "@/services/demo/mock-db";
+} from "./api/run-builder.api";
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import { SaveTemplateDialog } from "@/features/suite-templates/components/save-template-dialog";
+import { useSuiteTemplates } from "@/features/suite-templates/hooks/use-suite-templates";
+import type {
+  EcomV2Option,
+  SuiteService,
+  SuiteTemplate,
+  SuiteTemplateDefaults,
+} from "@/features/suite-templates/types";
 import { cn } from "@/lib/utils";
 
 type FormState = Record<string, string>;
@@ -90,20 +95,68 @@ function defaultsFor(productId: string, email?: string): FormState {
   };
 }
 
+function formForTemplate(template: SuiteTemplate, email?: string): FormState {
+  const base = defaultsFor(template.service, email);
+  const scope = getAccountScope(email);
+  const product = getProduct(template.service);
+  const allowedEnvironments = (product?.environments ?? []).filter((environment) =>
+    scope.environments.includes(environment),
+  );
+  const environment = allowedEnvironments.includes(template.environment)
+    ? template.environment
+    : allowedEnvironments[0] ?? base.environment;
+  const merchants = getVisibleMerchants(email, template.service, environment);
+  const preferredMerchant = template.defaults.merchantProfileId
+    ? merchants.find((merchant) => merchant.id === template.defaults.merchantProfileId)
+    : undefined;
+  const merchant = preferredMerchant ?? merchants[0];
+  const allowedOptions = getCategoryOptions("payment_option", "payment_option").map((item) => item.key);
+  const option =
+    template.service === "ecom-v2" &&
+    template.option &&
+    allowedOptions.includes(template.option)
+      ? template.option
+      : base.option;
+  const defaults = Object.fromEntries(
+    Object.entries(template.defaults).filter(([, value]) => typeof value === "string" && value.trim()),
+  ) as Record<string, string>;
+  return {
+    ...base,
+    ...defaults,
+    environment,
+    merchantProfileId: merchant?.id ?? "",
+    ...(option ? { option } : {}),
+  };
+}
+
 export function NewRunPage() {
   const { user } = useAuth();
+  const templates = useSuiteTemplates().data ?? [];
   const navigate = route.useNavigate();
-  const { product: productFromUrl, case: caseFromUrl } = route.useSearch();
+  const { product: productFromUrl, case: caseFromUrl, template: templateFromUrl } = route.useSearch();
   const requestedProduct = productFromUrl === "ecom-v2" ? "ecom-v2" : "ecom-v1";
-  const [productId, setProductId] = React.useState(requestedProduct);
-  const [form, setForm] = React.useState<FormState>(() => defaultsFor(requestedProduct, user?.email));
-  const [caseId, setCaseId] = React.useState(
-    caseFromUrl && testCases.some((item) => item.id === caseFromUrl && item.productId === requestedProduct)
-      ? caseFromUrl
-      : requestedProduct === "ecom-v1"
-        ? "TC-V1-014"
-        : "TC-V2-014",
+  const initialTemplate = templateFromUrl
+    ? templates.find((template) => template.id === templateFromUrl)
+    : undefined;
+  const initialProduct = initialTemplate?.service ?? requestedProduct;
+  const [productId, setProductId] = React.useState(initialProduct);
+  const [form, setForm] = React.useState<FormState>(() =>
+    initialTemplate ? formForTemplate(initialTemplate, user?.email) : defaultsFor(initialProduct, user?.email),
   );
+  const [caseId, setCaseId] = React.useState(() => {
+    const candidate = initialTemplate?.caseId ?? caseFromUrl;
+    if (
+      candidate &&
+      testCases.some((item) => item.id === candidate && item.productId === initialProduct)
+    ) {
+      return candidate;
+    }
+    return initialProduct === "ecom-v1" ? "TC-V1-014" : "TC-V2-016";
+  });
+  const [selectedTemplateId, setSelectedTemplateId] = React.useState<string | null>(
+    initialTemplate?.id ?? null,
+  );
+  const [saveTemplateOpen, setSaveTemplateOpen] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
 
   const product = getProduct(productId)!;
@@ -119,6 +172,9 @@ export function NewRunPage() {
     availableMerchants.find((merchant) => merchant.id === form.merchantProfileId) ?? availableMerchants[0];
   const amount = (Number(form.price) || 0) * (Number(form.quantity) || 0);
   const amountLabel = amount.toFixed(2);
+  const sharedTemplates = templates.filter((template) => template.scope === "shared");
+  const customTemplates = templates.filter((template) => template.scope === "custom");
+  const selectedTemplate = templates.find((template) => template.id === selectedTemplateId) ?? null;
 
   const update = (key: string, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -131,33 +187,41 @@ export function NewRunPage() {
     }));
   };
 
-  const switchProduct = (nextProductId: string) => {
+  const switchProduct = (nextProductId: "ecom-v1" | "ecom-v2") => {
     setProductId(nextProductId);
     setForm(defaultsFor(nextProductId, user?.email));
-    setCaseId(nextProductId === "ecom-v1" ? "TC-V1-014" : "TC-V2-014");
+    setCaseId(nextProductId === "ecom-v1" ? "TC-V1-014" : "TC-V2-016");
+    setSelectedTemplateId(null);
     navigate({
       to: "/runs/new",
-      search: { product: nextProductId as "ecom-v1" | "ecom-v2" },
+      search: { product: nextProductId },
       replace: true,
     });
   };
 
-  const payload = {
-    merchantAccount: selectedMerchant?.merchantAccount ?? "",
-    option: form.option,
-    orderId: form.orderId,
-    product: form.productName,
-    price: form.price,
-    currency: form.currency,
-    quantity: Number(form.quantity),
-    custom: form.custom,
-    amount: amountLabel,
-    payer: {
-      firstName: form.firstName,
-      lastName: form.lastName,
-      mobile: form.mobile,
-      email: form.email,
-    },
+  const applyTemplate = (templateId: string) => {
+    const template = templates.find((item) => item.id === templateId);
+    if (!template) return;
+    setProductId(template.service);
+    setForm(formForTemplate(template, user?.email));
+    setCaseId(template.caseId);
+    setSelectedTemplateId(template.id);
+    navigate({
+      to: "/runs/new",
+      search: { product: template.service, template: template.id, case: template.caseId },
+      replace: true,
+    });
+  };
+
+  const clearTemplate = () => {
+    setSelectedTemplateId(null);
+    setForm(defaultsFor(productId, user?.email));
+    setCaseId(productId === "ecom-v1" ? "TC-V1-014" : "TC-V2-016");
+    navigate({
+      to: "/runs/new",
+      search: { product: productId as "ecom-v1" | "ecom-v2" },
+      replace: true,
+    });
   };
 
   return (
@@ -176,12 +240,23 @@ export function NewRunPage() {
             Use business fields only. The selected adapter maps them to a Playwright browser flow or a REST request.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">{isWeb ? "Web app" : "REST API"}</Badge>
+          <Button variant="outline" onClick={() => setSaveTemplateOpen(true)}>
+            <BookmarkPlus className="h-4 w-4" />
+            Save as template
+          </Button>
+          <Button onClick={() => setDialogOpen(true)}>
+            <Play className="h-4 w-4" />
+            Review &amp; run
+          </Button>
         </div>
       </div>
 
-      <Tabs value={productId} onValueChange={switchProduct}>
+      <Tabs
+        value={productId}
+        onValueChange={(value) => switchProduct(value as "ecom-v1" | "ecom-v2")}
+      >
         <TabsList className="h-10">
           <TabsTrigger value="ecom-v1" className="gap-2" disabled={!scope.services.includes("ecom-v1")}>
             <Globe className="h-4 w-4" /> Ecom V1 · Web
@@ -192,8 +267,60 @@ export function NewRunPage() {
         </TabsList>
       </Tabs>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.26fr)_minmax(0,0.74fr)]">
-        <div className="space-y-5">
+      <Card className="border-dashed shadow-none">
+        <CardContent className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <BookmarkPlus className="h-4 w-4 text-teal-700" />
+              Start from a suite template
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Load a shared suite or one of your saved setups. You can still edit
+              any field before running.{" "}
+              {selectedTemplate ? `Selected: ${selectedTemplate.name}.` : "No template selected."}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Select
+              value={selectedTemplateId ?? "none"}
+              onValueChange={(value) => {
+                if (value === "none") clearTemplate();
+                else applyTemplate(value);
+              }}
+            >
+              <SelectTrigger className="w-full min-w-0 sm:w-[300px]" aria-label="Suite template">
+                <SelectValue placeholder="Choose a template" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Start from scratch</SelectItem>
+                <SelectGroup>
+                  <SelectLabel>Shared library</SelectLabel>
+                  {sharedTemplates.map((template) => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                {customTemplates.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel>My templates</SelectLabel>
+                    {customTemplates.map((template) => (
+                      <SelectItem key={template.id} value={template.id}>
+                        {template.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+              </SelectContent>
+            </Select>
+            <Button asChild variant="outline">
+              <Link to="/suites">Manage templates</Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-5">
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -466,122 +593,6 @@ export function NewRunPage() {
               )}
             </CardContent>
           </Card>
-
-          <Alert variant="info" className="border-sky-200/70 bg-sky-50/60">
-            <ShieldCheck className="h-4 w-4" />
-            <AlertTitle>Request preview is generated, not authored</AlertTitle>
-            <AlertDescription>
-              API URLs, headers and bodies come from the product adapter, the system_config table and the static
-              settings file. This form never accepts a raw endpoint or secret.
-            </AlertDescription>
-          </Alert>
-        </div>
-
-        <div className="space-y-5 xl:sticky xl:top-24">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Execution plan</CardTitle>
-                <Badge variant={isWeb ? "info" : "success"}>{isWeb ? "Playwright" : "httpx"}</Badge>
-              </div>
-              <CardDescription>Resolved by the FlowRunner from the selected adapter.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <PlanRow icon={Workflow} label="Adapter" value={isWeb ? "ecom_v1_web" : "ecom_v2_rest"} mono />
-              <PlanRow icon={KeyRound} label="Auth" value="OAuth2 user token + credential profile" />
-              <PlanRow icon={Settings2} label="Config" value="system_config DB + settings file" />
-              <PlanRow icon={Server} label="Queue" value="Django-Q2 ORM · no Redis" />
-              <PlanRow icon={Clock3} label="Retry" value={isWeb ? "Manual only · non-idempotent" : "Adapter policy"} />
-              <Separator />
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Preflight checks
-                </div>
-                <div className="grid gap-1.5 text-xs text-slate-600">
-                  <span className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-600" /> OAuth2 scope and merchant access
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-600" /> Capability enabled for {effectiveEnvironment}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-600" /> Amount calculated from price × quantity
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-600" /> Credential reference resolved
-                  </span>
-                </div>
-              </div>
-              <Button className="w-full" onClick={() => setDialogOpen(true)}>
-                <Play className="h-4 w-4" />
-                Review &amp; run
-              </Button>
-              <p className="text-center text-[11px] text-muted-foreground">
-                Demo run: no live API or browser session is started.
-              </p>
-            </CardContent>
-          </Card>
-
-          {isWeb ? (
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Browser target</CardTitle>
-                  <Badge variant="muted">UI flow</Badge>
-                </div>
-                <CardDescription>Playwright page object: ecom-v1 / checkout.create</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="rounded-md border bg-slate-50 p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">URL</div>
-                  <div className="mt-1 break-all font-mono text-[11px] text-slate-700">
-                    developer.flocash.com/flocash-demo/checkout/create
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  {["Open hosted page", "Resolve CSRF token", "Fill checkout fields", "Wait for amount", "Submit & capture"].map(
-                    (step, index) => (
-                      <div key={step} className="flex items-center gap-3 text-xs">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-[10px] font-bold text-sky-700">
-                          {index + 1}
-                        </span>
-                        <span className="text-slate-600">{step}</span>
-                      </div>
-                    ),
-                  )}
-                </div>
-                <div className="rounded-md border bg-slate-50 p-3 text-[11px] leading-relaxed text-muted-foreground">
-                  The page is a Laravel-style form with CSRF token and JavaScript amount calculation. Playwright is
-                  used instead of a raw POST so the UI, JS and redirect are exercised.
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Request preview</CardTitle>
-                  <Badge variant="muted">read-only · masked</Badge>
-                </div>
-                <CardDescription>Adapter-generated · illustrative mapping</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <pre className="code-surface scrollbar-thin max-h-[420px] overflow-auto rounded-lg p-4 text-[11px] leading-relaxed">
-{`POST {TARGET_URL}/checkout
-Authorization: Bearer ****
-Idempotency-Key: auto-generated
-Content-Type: application/json
-
-${JSON.stringify(payload, null, 2)}`}
-                </pre>
-                <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                  Field names and endpoint path are illustrative until the Ecom V2 API contract is confirmed by
-                  Engineering.
-                </p>
-              </CardContent>
-            </Card>
-          )}
-        </div>
       </div>
 
       {dialogOpen && (
@@ -593,9 +604,36 @@ ${JSON.stringify(payload, null, 2)}`}
           amountLabel={`${form.currency} ${amountLabel}`}
           orderId={form.orderId}
           environment={effectiveEnvironment}
+          option={isWeb ? undefined : form.option}
+          merchantAccount={selectedMerchant?.merchantAccount ?? ""}
+          quantity={Number(form.quantity) || 0}
           onViewResult={(runId) => {
             setDialogOpen(false);
-            navigate({ to: "/runs", search: { run: runId } });
+            navigate({ to: "/runs/$runId", params: { runId } });
+          }}
+        />
+      )}
+
+      {saveTemplateOpen && (
+        <SaveTemplateDialog
+          open={saveTemplateOpen}
+          onOpenChange={setSaveTemplateOpen}
+          service={productId as SuiteService}
+          option={isWeb ? undefined : (form.option as EcomV2Option)}
+          environment={effectiveEnvironment}
+          caseId={caseId}
+          defaults={{
+            ...(form as SuiteTemplateDefaults),
+            environment: effectiveEnvironment,
+            merchantProfileId: selectedMerchant?.id ?? "",
+          }}
+          onSaved={(template) => {
+            setSelectedTemplateId(template.id);
+            navigate({
+              to: "/runs/new",
+              search: { product: template.service, template: template.id, case: template.caseId },
+              replace: true,
+            });
           }}
         />
       )}
@@ -623,30 +661,6 @@ function Field({
   );
 }
 
-function PlanRow({
-  icon: Icon,
-  label,
-  value,
-  mono,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
-        <Icon className="h-4 w-4" />
-      </div>
-      <div className="min-w-0">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
-        <div className={cn("mt-0.5 text-xs text-slate-700", mono && "font-mono")}>{value}</div>
-      </div>
-    </div>
-  );
-}
-
 function RunSimulationDialog({
   open,
   onOpenChange,
@@ -655,6 +669,9 @@ function RunSimulationDialog({
   amountLabel,
   orderId,
   environment,
+  option,
+  merchantAccount,
+  quantity,
   onViewResult,
 }: {
   open: boolean;
@@ -664,6 +681,9 @@ function RunSimulationDialog({
   amountLabel: string;
   orderId: string;
   environment: string;
+  option?: string;
+  merchantAccount: string;
+  quantity: number;
   onViewResult: (runId: string) => void;
 }) {
   const [phase, setPhase] = React.useState<"review" | "running" | "done">("review");
@@ -679,12 +699,15 @@ function RunSimulationDialog({
         environment,
         orderId,
         amountLabel,
+        option,
+        merchantAccount,
+        quantity,
       });
       setCreatedRun(run);
       setPhase("done");
     }, 1800);
     return () => window.clearTimeout(timer);
-  }, [amountLabel, caseId, environment, open, orderId, phase, product.id]);
+  }, [amountLabel, caseId, environment, merchantAccount, open, option, orderId, phase, product.id, quantity]);
 
   const steps = isWeb
     ? ["Resolve OAuth2 scope", "Open hosted checkout page", "Fill CSRF-protected form", "Wait for amount", "Submit and capture result"]
@@ -719,6 +742,7 @@ function RunSimulationDialog({
               <Summary label="Order ID" value={orderId} mono />
               <Summary label="Amount" value={amountLabel} />
               <Summary label="Adapter" value={isWeb ? "ecom_v1_web" : "ecom_v2_rest"} mono />
+              {!isWeb && option && <Summary label="Payment option" value={option} mono />}
             </div>
             <div className="rounded-lg border bg-slate-50 p-3">
               <div className="mb-2 text-xs font-semibold text-slate-700">Preflight</div>

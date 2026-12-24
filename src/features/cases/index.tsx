@@ -1,6 +1,6 @@
 import * as React from "react";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Braces, FileText, Globe, History, LockKeyhole, Plus, Search, Users } from "lucide-react";
+import { Braces, FileText, GitBranch, Globe, History, LockKeyhole, Plus, Search, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { environmentRecords, getProduct, testCases, type TestCase } from "@/services/demo/mock-db";
+import { workflows } from "@/services/demo/workflows";
 import { cn } from "@/lib/utils";
 import { TablePagination } from "@/components/data-table/table-pagination";
 import { useTablePagination } from "@/hooks/use-table-pagination";
@@ -34,6 +35,10 @@ export function TestCasesPage() {
   const [sheetOpen, setSheetOpen] = React.useState(() => Boolean(initialCase));
   const [activeCase, setActiveCase] = React.useState<TestCase | null>(() => initialCase);
   const [creating, setCreating] = React.useState(false);
+  const workflowNames = React.useMemo(
+    () => Object.fromEntries(workflows.map((workflow) => [workflow.id, workflow.name])),
+    [],
+  );
 
   const filtered = React.useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -179,6 +184,7 @@ export function TestCasesPage() {
                   <TableHead>Case</TableHead>
                   <TableHead>Product / adapter</TableHead>
                   <TableHead>Flow</TableHead>
+                  <TableHead>Workflow</TableHead>
                   <TableHead>Environment</TableHead>
                   <TableHead>Visibility</TableHead>
                   <TableHead>Expected</TableHead>
@@ -189,7 +195,7 @@ export function TestCasesPage() {
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={9} className="py-12 text-center text-sm text-muted-foreground">
                       No cases match the current filters.
                     </TableCell>
                   </TableRow>
@@ -219,6 +225,16 @@ export function TestCasesPage() {
                           </div>
                         </TableCell>
                         <TableCell className="font-mono text-xs text-slate-600">{item.flow}</TableCell>
+                        <TableCell>
+                          {item.workflowId ? (
+                            <Badge variant="outline" className="gap-1">
+                              <GitBranch className="h-3 w-3 text-teal-600" />
+                              {workflowNames[item.workflowId] ?? item.workflowId}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
                         <TableCell className="text-xs text-slate-600">{item.environment}</TableCell>
                         <TableCell>
                           <Badge variant={item.visibility === "Shared QA" ? "outline" : "purple"}>
@@ -351,14 +367,17 @@ function CaseEditorSheet({
   const [assertions, setAssertions] = React.useState(
     caseData?.assertions.join("\n") ?? "status == SUCCESS\nreference exists",
   );
+  const [workflowId, setWorkflowId] = React.useState(
+    caseData?.workflowId ?? workflows.find((workflow) => workflow.productId === productId)?.id ?? "none",
+  );
 
   const product = getProduct(productId);
   const isWeb = product?.adapter === "web";
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="scrollbar-thin overflow-y-auto sm:max-w-2xl">
-        <SheetHeader className="pr-8">
+      <SheetContent side="right" className="scrollbar-thin overflow-y-auto px-6 pb-6 pt-4 sm:max-w-2xl">
+        <SheetHeader className="p-0 pr-8">
           <div className="mb-2 flex items-center gap-2">
             <Badge variant={creating ? "success" : "secondary"}>{creating ? "New case" : "Case detail"}</Badge>
             <Badge variant={isWeb ? "info" : "secondary"}>{isWeb ? "Playwright" : "httpx"}</Badge>
@@ -390,6 +409,7 @@ function CaseEditorSheet({
                 onValueChange={(value) => {
                   setProductId(value);
                   setFlow("checkout.create");
+                  setWorkflowId(workflows.find((workflow) => workflow.productId === value)?.id ?? "none");
                 }}
               >
                 <SelectTrigger>
@@ -446,6 +466,28 @@ function CaseEditorSheet({
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Workflow</Label>
+            <Select value={workflowId} onValueChange={setWorkflowId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Attach a workflow" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No workflow</SelectItem>
+                {workflows
+                  .filter((workflow) => workflow.productId === productId)
+                  .map((workflow) => (
+                  <SelectItem key={workflow.id} value={workflow.id}>
+                    {workflow.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-muted-foreground">
+              A workflow captures the step-by-step state of this case and can be replayed in the workflow designer.
+            </p>
           </div>
 
           <div className="space-y-1.5">
@@ -523,7 +565,7 @@ function CaseEditorSheet({
           </div>
         </div>
 
-        <SheetFooter className="mt-6">
+        <SheetFooter className="mt-6 p-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

@@ -1,27 +1,19 @@
-import * as React from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   Braces,
   CheckCircle2,
   Clock3,
-  Database,
   FileText,
   Globe,
   History,
-  Layers3,
-  MemoryStick,
   Play,
-  ShieldCheck,
-  Sparkles,
-  Workflow,
 } from "lucide-react";
-import { RunDetailSheet } from "@/features/results/components/run-detail-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { products, runs, testCases, type Run } from "@/services/demo/mock-db";
+import { products, runs } from "./api/overview.api";
 import { StatusBadge } from "@/components/status-badge";
 
 const metrics = [
@@ -31,21 +23,8 @@ const metrics = [
   { label: "Needs attention", value: "3", detail: "pending or incomplete", icon: Clock3, tone: "text-amber-700 bg-amber-50" },
 ];
 
-const runtimeItems = [
-  { icon: ShieldCheck, label: "Auth", value: "OAuth2 local · PKCE" },
-  { icon: MemoryStick, label: "Cache", value: "LocMemCache · in-process" },
-  { icon: Database, label: "Queue", value: "Django-Q2 ORM · no Redis" },
-  { icon: Workflow, label: "Adapters", value: "Playwright + httpx" },
-];
-
 export function DashboardPage() {
-  const [selectedRun, setSelectedRun] = React.useState<Run | null>(null);
-  const [runOpen, setRunOpen] = React.useState(false);
-
-  const openRun = (run: Run) => {
-    setSelectedRun(run);
-    setRunOpen(true);
-  };
+  const navigate = useNavigate();
 
   return (
     <div className="space-y-7">
@@ -96,8 +75,7 @@ export function DashboardPage() {
         })}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.55fr_0.85fr]">
-        <div className="space-y-4">
+      <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Available now</h2>
@@ -115,13 +93,13 @@ export function DashboardPage() {
                 const isWeb = product.adapter === "web";
                 const Icon = isWeb ? Globe : Braces;
                 return (
-                  <Card key={product.id} className="relative overflow-hidden">
+                  <Card key={product.id} className="relative flex h-full flex-col overflow-hidden">
                     <div
                       className={`absolute inset-x-0 top-0 h-1 ${
                         isWeb ? "bg-gradient-to-r from-sky-400 to-teal-400" : "bg-gradient-to-r from-teal-500 to-emerald-400"
                       }`}
                     />
-                    <CardHeader className="pb-3">
+                    <CardHeader className="flex-1 content-start pb-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${isWeb ? "bg-sky-50 text-sky-700" : "bg-teal-50 text-teal-700"}`}>
                           <Icon className="h-5 w-5" />
@@ -131,7 +109,7 @@ export function DashboardPage() {
                       <CardTitle className="pt-2 text-xl">{product.name}</CardTitle>
                       <CardDescription>{product.description}</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="flex flex-col gap-4">
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="rounded-md border bg-slate-50 p-2.5">
                           <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Flow</div>
@@ -142,7 +120,7 @@ export function DashboardPage() {
                           <div className="mt-1 font-medium text-slate-700">{product.environments.join(", ")}</div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="mt-auto flex items-center gap-2">
                         <Button asChild className="flex-1">
                           <Link to="/runs/new" search={{ product: product.id as "ecom-v1" | "ecom-v2" }}>
                             Open flow
@@ -185,66 +163,7 @@ export function DashboardPage() {
                 </Card>
               ))}
           </div>
-        </div>
 
-        <div className="space-y-4">
-          <Card className="overflow-hidden border-slate-800 bg-[#0a2137] text-slate-100 shadow-lg">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <Badge className="border-teal-300/20 bg-teal-400/10 text-teal-200" variant="outline">
-                  Runtime snapshot
-                </Badge>
-                <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> no Redis
-                </span>
-              </div>
-              <CardTitle className="text-lg text-white">Small stack, fewer moving parts</CardTitle>
-              <CardDescription className="text-slate-400">
-                Authentication, cache and queue are part of the Django service for this single-instance tool.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {runtimeItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div key={item.label} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.035] px-3 py-2.5">
-                    <Icon className="h-4 w-4 shrink-0 text-teal-300" />
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                        {item.label}
-                      </div>
-                      <div className="truncate text-xs text-slate-200">{item.value}</div>
-                    </div>
-                  </div>
-                );
-              })}
-              <Button asChild variant="secondary" className="w-full bg-white/10 text-white hover:bg-white/15">
-                <Link to="/runtime">
-                  Open runtime blueprint
-                  <ArrowUpRight className="h-4 w-4" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Sparkles className="h-4 w-4 text-teal-600" />
-                Review note
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm leading-relaxed text-muted-foreground">
-              <p>
-                Ecom V1 is tested through the hosted web form with Playwright. Ecom V2 uses the REST API through httpx.
-              </p>
-              <p>
-                The request preview is read-only. URLs and credentials come from the system_config table and secret
-                manager — not from testers.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
       <Card>
@@ -275,7 +194,11 @@ export function DashboardPage() {
             </TableHeader>
             <TableBody>
               {runs.slice(0, 5).map((run) => (
-                <TableRow key={run.id} className="cursor-pointer" onClick={() => openRun(run)}>
+                <TableRow
+                  key={run.id}
+                  className="cursor-pointer"
+                  onClick={() => navigate({ to: "/runs/$runId", params: { runId: run.id } })}
+                >
                   <TableCell className="pl-6 font-mono text-xs font-medium text-slate-900">{run.id}</TableCell>
                   <TableCell>
                     <div className="max-w-[250px] truncate text-sm text-slate-700">{run.caseName}</div>
@@ -298,16 +221,6 @@ export function DashboardPage() {
           </Table>
         </CardContent>
       </Card>
-
-      <div className="flex items-center justify-between rounded-lg border border-dashed bg-white px-4 py-3 text-xs text-muted-foreground">
-        <span className="flex items-center gap-2">
-          <Layers3 className="h-4 w-4 text-teal-600" />
-          Static demo data · {testCases.length} cases · {products.length} products
-        </span>
-        <span>UI built with shadcn/ui · React + Vite</span>
-      </div>
-
-      <RunDetailSheet run={selectedRun} open={runOpen} onOpenChange={setRunOpen} />
     </div>
   );
 }

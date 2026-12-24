@@ -26,6 +26,11 @@ export function useResultHistory() {
     staleTime: 0,
   })
   const runs = React.useMemo(() => resultsQuery.data ?? [], [resultsQuery.data])
+  React.useEffect(() => {
+    if (runFromUrl) {
+      void navigate({ to: '/runs/$runId', params: { runId: runFromUrl }, replace: true })
+    }
+  }, [navigate, runFromUrl])
 
   const serviceOptions = React.useMemo(
     () => getCategoryOptions('service', 'service_code'),
@@ -41,11 +46,6 @@ export function useResultHistory() {
         new Map(runs.map((run) => [run.testCaseId, run.caseName])).entries(),
       ),
     [runs],
-  )
-
-  const selectedRun = React.useMemo(
-    () => (runFromUrl ? runs.find((run) => run.id === runFromUrl) ?? null : null),
-    [runFromUrl, runs],
   )
 
   const filtered = React.useMemo(() => {
@@ -84,22 +84,7 @@ export function useResultHistory() {
 
   const openRun = React.useCallback(
     (run: Run) => {
-      navigate({
-        search: (previous) => ({ ...previous, run: run.id }),
-        replace: true,
-      })
-    },
-    [navigate],
-  )
-
-  const closeRun = React.useCallback(
-    (open: boolean) => {
-      if (!open) {
-        navigate({
-          search: (previous) => ({ ...previous, run: undefined }),
-          replace: true,
-        })
-      }
+      void navigate({ to: '/runs/$runId', params: { runId: run.id } })
     },
     [navigate],
   )
@@ -137,10 +122,7 @@ export function useResultHistory() {
     failedCount,
     notPassedCount,
     filtersActive,
-    selectedRun,
-    sheetOpen: Boolean(selectedRun),
     openRun,
-    closeRun,
     resetFilters,
   }
 }

@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { ArchifyFrame } from '@/components/docs/archify-frame'
 import { DocsToc } from '@/components/docs/docs-toc'
+import { LegacyFlowReferenceContent } from '@/components/docs/legacy-flow-reference'
+import { ResultClassificationReference } from '@/components/docs/result-classification-reference'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,6 +33,7 @@ const toc = [
   { id: 'overview', label: 'System summary' },
   { id: 'as-built', label: 'As-built architecture' },
   { id: 'target', label: 'Target architecture' },
+  { id: 'legacy-flows', label: 'Legacy Ecom flows' },
   { id: 'capabilities', label: 'Capability map' },
   { id: 'delivery', label: 'Delivery by role' },
   { id: 'code-flow', label: 'Code flow' },
@@ -357,6 +360,15 @@ export function AboutPage() {
             />
           </section>
 
+          <section id='legacy-flows' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Legacy source reference · Ecom V1 / V2'
+              title='Four checkout flows: entry, hosted screen, service chain and partner actor'
+              description='This is the shared reference for About, Wiki, workflow blocks and future AI-generated code. Ecom V1 has one hosted flow only; Ecom V2 has NONE, H2H and 3DS variants. The source lines point to the read-only flocashwallet repository (floecommerce, fcms and common).'
+            />
+            <LegacyFlowReferenceContent />
+          </section>
+
           <section id='capabilities' className='scroll-mt-24'>
             <SectionHeading
               eyebrow='Feature map'
@@ -499,6 +511,10 @@ export function AboutPage() {
                 src='/diagrams/05-run-lifecycle.html'
                 height={950}
               />
+              <div>
+                <h3 className='mb-3 text-base font-semibold'>Result classification reference</h3>
+                <ResultClassificationReference />
+              </div>
             </div>
           </section>
 

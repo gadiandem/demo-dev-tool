@@ -9,3 +9,8 @@ export const resultsQueryKey = ['results', 'list'] as const
 export async function listResults(): Promise<Run[]> {
   return structuredClone(runs)
 }
+
+export async function getResultById(runId: string): Promise<Run | undefined> {
+  const run = runs.find((item) => item.id === runId)
+  return run ? structuredClone(run) : undefined
+}

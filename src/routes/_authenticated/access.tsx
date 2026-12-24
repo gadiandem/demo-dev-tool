@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { AccessPage } from '@/features/access'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Temporarily hidden from navigation while the demo focuses on test authoring.
 export const Route = createFileRoute('/_authenticated/access')({
-  component: AccessPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/' })
+  },
 })

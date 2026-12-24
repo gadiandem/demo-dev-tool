@@ -24,6 +24,8 @@ Demo account (mock login):
 
 > The demo does not call FloCash APIs, a backend OAuth2 token endpoint, Playwright or any hosted checkout page. Auth, runs and API data are simulated in the browser.
 
+The authenticated header is sticky: it hides while scrolling down and slides back on upward scroll, so the sidebar toggle, search, theme and profile controls remain reachable without returning to the top.
+
 ## Brand assets and environment
 
 Brand artwork is derived from the official FloCash demo assets. The bright-green mark is rebuilt at higher resolution on a transparent background. The `FloCash` wordmark and the script tagline `Let your cash flow` are split into transparent dark/light PNGs, so the tagline is the brand line below the wordmark. The tagline was re-rendered at high resolution from a matching script face so it stays legible in the compact sidebar and mobile lockup.
@@ -48,9 +50,34 @@ Open the avatar menu in the top-right header and choose **Profile** (`/profile`)
 - Password changes are stored as a SHA-256 hash in `sessionStorage` for this browser tab only. Closing the tab restores the default password `demo`.
 - Email and role are read-only mock fields; there is no profile backend.
 
+## Test suites and reusable templates
+
+Open **Test suites** (`/suites`) to browse the reusable suite library.
+
+- Built-in shared templates cover **Ecom V1 hosted checkout** and the three **Ecom V2 payment options**: `NONE`, `H2H` and `3DS`. Shared templates are available to every signed-in member and are read-only.
+- A shared or custom template can be cloned into **My templates**. Clone and Delete are available from the library; shared templates themselves cannot be deleted.
+- In **New run**, pick a suite template to prefill environment, merchant, option, order ID, order fields and payer inputs. Everything remains editable before **Review & run**. The default test case for the suite is selected with it.
+- After shaping the inputs in New run, use **Save as template** to store a private custom template for your account. Custom templates are listed under **My templates**, survive reload and are hidden from other users. Only the owner can delete them.
+- Custom templates are stored in localStorage keyed by owner email (`flocash-demo.suite-templates.v1`); they never store auth tokens or credentials. Ecom V2 templates for `NONE` and `H2H` expect `SUCCESS`; `3DS` opens a `Pending` challenge instead of being counted as passed.
+
+See `docs/legacy-ecom-comparison.md` for the legacy `floecommerce`/`ecomv2` source comparison, field coverage and the four shared suite definitions.
+
+## Workflow snapshots
+
+- **Workflows** (`/workflows`) has four canonical action-only graphs: one Ecom V1 hosted checkout flow (5 actions) and three Ecom V2 option flows (`NONE` 4, `H2H` 4, `3DS` 5 actions). Ecom V1 does not have option variants; low-level start/validation/evaluate/evidence blocks were removed from the built-in graphs.
+- The canonical legacy mapping is shared by About and Wiki from `src/services/demo/legacy-flow-reference.ts`: Ecom V1 (NONE) `/ecom/ecommerce.do` → `AcceptRequestController` → `OrderService.createOrder` → `PaymentService.guestPayment` with floecommerce JSPs and a host2host/redirect gateway; Ecom V2 `POST /v2/orders` → `OrderService(v2).createOrderV2` → `PaymentService(v2).guestPayment` with partner-processor / H2H gateway / 3DS MPI branches. About and Wiki also show the matching demo workflow blocks and source file:line evidence.
+- Each test case references a compatible workflow. Running the case captures a **Workflow snapshot** with every step marked Passed, Failed, Pending or Skipped and a log message. Clicking **View result** opens a full detail page at `/runs/<runId>` (not a side sheet) with a read-only workflow graph, coloured step nodes and the snapshot list. Failures show the failed checkpoint and error reason, while pending 3DS runs show where they wait.
+- The designer uses a full-width compact canvas. Palette and Step editor are collapsible floating panels over the canvas, and linked cases, scenario inputs and the run log sit below it.
+
+## Temporarily hidden surfaces
+
+- `/runtime` (Runtime blueprint) and `/access` (Access & OAuth2) are hidden from navigation and redirect to Overview. Their source files remain for re-enable later.
+- New run no longer renders the right-hand Execution plan, target details or Request preview. Overview no longer renders Runtime snapshot, Review note or demo-stack footer blocks.
+
 ## Data tables and dynamic parameters
 
 - Long tables use the shared `TablePagination` component with page-size selection and first/previous/next/last controls. Filtered tables reset to page 1 when a filter changes.
+- The result classification guide is no longer shown as a card on `/runs`; the full seven-state reference lives in the Wiki "Reading results" section and About "Data & states" through the shared `ResultClassificationReference` component.
 - Pagination is wired into Test results, Test cases, Merchant profiles, System config (dynamic and static), Roles, Access audit and Dynamic parameters.
 - Dynamic parameters row actions: **View** opens a read-only dialog, **Edit** updates the row, **Clone** opens the form with a unique `_COPY` key, and **Delete** asks for confirmation before removing the row from the demo store.
 

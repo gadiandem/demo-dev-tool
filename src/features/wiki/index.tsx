@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { ArchifyFrame } from '@/components/docs/archify-frame'
 import { DocsToc } from '@/components/docs/docs-toc'
+import { LegacyFlowReferenceContent } from '@/components/docs/legacy-flow-reference'
+import { ResultClassificationReference } from '@/components/docs/result-classification-reference'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -32,6 +34,7 @@ const toc = [
   { id: 'roles', label: 'Roles & scope' },
   { id: 'features', label: 'Feature map' },
   { id: 'run-flow', label: 'Run flow' },
+  { id: 'legacy-flows', label: 'Ecom flows & legacy map' },
   { id: 'parameters', label: 'Dynamic parameters' },
   { id: 'results', label: 'Reading results' },
   { id: 'session', label: 'Session & safety' },
@@ -48,13 +51,13 @@ const quickStart = [
   {
     icon: Play,
     title: '2 · Choose a product and scope',
-    body: 'Open New run and select Ecom V1 or Ecom V2, the environment, merchant account, and a test case. Only in-scope choices appear.',
+    body: 'Open New run and select Ecom V1 or Ecom V2, the environment, merchant account, and a test case. Or pick a shared or custom suite template first, then adjust any input. Only in-scope choices appear.',
     tone: 'bg-teal-50 text-teal-700',
   },
   {
     icon: ShieldCheck,
     title: '3 · Run a simulation and read the evidence',
-    body: 'Click Review & run → Run in SANDBOX → view the result. Check the classification, expected/actual values, assertions, and evidence before concluding.',
+    body: 'Click Review & run → Run in SANDBOX → view the result. Check the classification, expected/actual values, assertions, evidence and the linked workflow snapshot before concluding.',
     tone: 'bg-emerald-50 text-emerald-700',
   },
   {
@@ -70,7 +73,7 @@ const roles = [
     role: 'QA User',
     account: 'qa.user@flocash.local',
     scope: 'SANDBOX, STAGING · Ecom V1 + V2',
-    can: 'Create runs, view/edit cases and suites, manage own merchant profiles, and view reports.',
+    can: 'Create runs, view/edit cases, use shared suites, save private templates, manage own merchant profiles, and view reports.',
   },
   {
     role: 'Administrator',
@@ -105,11 +108,11 @@ const featureGroups = [
     icon: Compass,
     tone: 'bg-teal-50 text-teal-700',
     items: [
-      ['Overview', '/', 'Product snapshot: available products, recent runs, runtime snapshot.'],
-      ['New run', '/runs/new', 'Choose Ecom V1/V2, environment, merchant, and case, then run a simulation.'],
+      ['Overview', '/', 'Product snapshot: available products and recent runs.'],
+      ['New run', '/runs/new', 'Choose Ecom V1/V2 or a suite template, adjust inputs, then review and run a simulation. Save the setup as a private template.'],
       ['Test results', '/runs', 'Run history, filters, classification, assertions, and evidence. Supports deep links with ?run=RUN-…'],
-      ['Suites', '/suites', 'Regression bundles by product/environment with pass/fail/skip summary.'],
-      ['Runtime blueprint', '/runtime', 'Runtime design: OAuth2, cache, queue, V1/V2 adapters, and guardrails.'],
+      ['Test suites', '/suites', 'Shared Ecom V1 and Ecom V2 suite templates (NONE, H2H, 3DS) plus private custom templates. Use, clone, or delete your own templates.'],
+      ['Workflows', '/workflows', 'Workflow designer for the single Ecom V1 hosted flow and the Ecom V2 NONE, H2H and 3DS flows. Open a graph to step through it; view a result to see the captured step snapshot.'],
     ],
   },
   {
@@ -124,7 +127,6 @@ const featureGroups = [
       ['System config', '/admin/system-config', 'Environment-scoped dynamic config plus static values; secrets are never stored.'],
       ['Dynamic parameters', '/admin/dynamic-params', 'Manage the flocash_category dictionary: currency, service, payment_option, country.'],
       ['Roles & permissions', '/admin/roles', 'Account × environment × service × feature matrix to understand who can do what.'],
-      ['Access & OAuth2', '/access', 'Demo accounts, OAuth2 clients, access requests, audit, and session policy.'],
     ],
   },
   {
@@ -158,7 +160,7 @@ const faqs = [
   ],
   [
     'I added data, but it disappeared after reload?',
-    'Correct. This is an in-memory demo; reloading resets the mock repository. There is no backend or real database yet.',
+    'Most demo data is in-memory; reloading resets the mock repository. Profile image overrides and private suite templates are stored in localStorage and survive reload. There is no backend or real database yet.',
   ],
   [
     'Why was I redirected to the sign-in page?',
@@ -179,6 +181,18 @@ const faqs = [
   [
     'How do I change my profile image?',
     'Open Profile and use the Profile image card. Paste a direct image URL or upload a PNG, JPG or WebP file up to 2 MB, preview it, then save. The image updates the header, sidebar and profile card; a broken remote link falls back to initials.',
+  ],
+  [
+    'How do shared suite templates differ from my templates?',
+    'Shared templates are built in for everyone: one Ecom V1 hosted checkout and three Ecom V2 options (NONE, H2H, 3DS). My templates are private to the signed-in email. Pick a template in New run to prefill its inputs, edit what you need, then review and run. Use Save as template to keep a custom copy for reuse.',
+  ],
+  [
+    'How do workflows connect to test cases and results?',
+    'Each test case stores a workflowId matching its product and option. Running the case captures step-by-step outcomes from that workflow. Click View result to open the full result detail page, which shows a read-only workflow graph with coloured step states plus the snapshot log; View workflow opens the editable graph. Ecom V1 has one hosted flow only, while Ecom V2 has NONE, H2H and 3DS flows.',
+  ],
+  [
+    'Which Ecom V2 payment options have suites?',
+    'NONE, H2H and 3DS each have a separate shared suite and default test case. NONE and H2H expect SUCCESS; 3DS opens a challenge and is classified Pending, not Passed. You can still change the input or default case before running.',
   ],
 ]
 
@@ -431,9 +445,10 @@ export function WikiPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className='text-sm leading-relaxed text-muted-foreground'>
-                  Review the execution plan and masked request preview, then run the
-                  simulation. You can use View result to open the run detail right
-                  after.
+                  Pick a shared or custom suite template (or enter inputs directly),
+                  check the run context in the confirmation dialog, then run the
+                  simulation. View result opens the full result detail page with a
+                  read-only workflow snapshot.
                 </CardContent>
               </Card>
               <Card>
@@ -444,12 +459,22 @@ export function WikiPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className='text-sm leading-relaxed text-muted-foreground'>
-                  Read the classification, expected/actual values, assertions, and
-                  evidence. Only Passed is a real pass; Pending/Incomplete/Unknown
-                  are not conclusive.
+                  Read the classification, expected/actual values, assertions,
+                  evidence and the workflow snapshot. Each step is Passed, Failed,
+                  Pending or Skipped. Only Passed is a real pass;
+                  Pending/Incomplete/Unknown are not conclusive.
                 </CardContent>
               </Card>
             </div>
+          </section>
+
+          <section id='legacy-flows' className='scroll-mt-24'>
+            <SectionHeading
+              eyebrow='Legacy service map'
+              title='Four Ecom checkout flows: entry, hosted screen, service chain and partner actor'
+              description='Use this shared reference when explaining a run, changing a workflow block or asking an AI to generate code. Ecom V1 has one hosted flow; only Ecom V2 has NONE, H2H and 3DS variants. The source references point to the read-only flocashwallet legacy repository.'
+            />
+            <LegacyFlowReferenceContent />
           </section>
 
           <section id='parameters' className='scroll-mt-24'>
@@ -505,21 +530,9 @@ export function WikiPage() {
               src='/diagrams/05-run-lifecycle.html'
               height={950}
             />
-            <div className='mt-5 grid gap-4 md:grid-cols-2'>
-              <Card>
-                <CardContent className='p-5 text-sm leading-relaxed text-muted-foreground'>
-                  <strong className='text-foreground'>Passed</strong> only when the
-                  expected outcome matches and every assertion passes. This is the
-                  only state counted as a pass.
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className='p-5 text-sm leading-relaxed text-muted-foreground'>
-                  <strong className='text-foreground'>Failed</strong> is a business
-                  failure when at least one assertion fails. The other states are
-                  not enough to conclude pass.
-                </CardContent>
-              </Card>
+            <div className='mt-5'>
+              <h3 className='mb-3 text-base font-semibold'>Result classification reference</h3>
+              <ResultClassificationReference />
             </div>
             <p className='mt-4 text-sm text-muted-foreground'>
               Need detail? Open{' '}

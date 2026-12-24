@@ -1,3 +1,5 @@
+import { buildWorkflowSnapshot, getWorkflow, type WorkflowSnapshotStep } from "./workflows";
+
 export type AdapterKind = "web" | "rest";
 export type RunStatus = "Success" | "Failed" | "Pending" | "Incomplete" | "Skipped";
 export type RunResultClass = "Passed" | "Failed" | "Pending" | "Incomplete" | "Skipped" | "Unknown" | "Tool error";
@@ -40,6 +42,9 @@ export type TestCase = {
   assertions: string[];
   version?: number;
   history?: Array<{ version: number; editor: string; date: string; note: string }>;
+  workflowId?: string;
+  /** Negative case: step at which the simulated workflow should fail. */
+  failureStepId?: string;
 };
 
 export type Run = {
@@ -49,6 +54,11 @@ export type Run = {
   productId: string;
   adapter: AdapterKind;
   environment: string;
+  option?: string;
+  orderId?: string;
+  amountLabel?: string;
+  merchantAccount?: string;
+  quantity?: number;
   status: RunStatus;
   reference: string;
   started: string;
@@ -62,6 +72,9 @@ export type Run = {
   resultClass: RunResultClass;
   classificationReason: string;
   assertions: RunAssertion[];
+  workflowId?: string;
+  workflowName?: string;
+  workflowSteps?: WorkflowSnapshotStep[];
 };
 
 export type FlocashCategory = {
@@ -194,6 +207,7 @@ export const testCases: TestCase[] = [
     expected: "SUCCESS",
     owner: "QA User",
     updated: "11:06",
+    workflowId: "ecom-v1-checkout",
     tags: ["web", "checkout", "smoke"],
     description: "Happy path on the hosted Ecom V1 checkout page using Playwright.",
     steps: [
@@ -220,6 +234,8 @@ export const testCases: TestCase[] = [
     expected: "VALIDATION_ERROR",
     owner: "QA User",
     updated: "10:58",
+    workflowId: "ecom-v1-checkout",
+    failureStepId: "v1-accept-request",
     tags: ["web", "negative", "validation"],
     description: "Checks field-level validation and browser-side error rendering.",
     steps: ["Open Ecom V1 checkout page", "Set price below minimum", "Submit form"],
@@ -240,6 +256,7 @@ export const testCases: TestCase[] = [
     expected: "SUCCESS",
     owner: "QA User",
     updated: "10:42",
+    workflowId: "ecom-v2-none",
     tags: ["api", "checkout", "smoke"],
     description: "Approved REST checkout path with a test credential profile.",
     steps: ["Resolve credential profile", "POST checkout payload", "Map provider response"],
@@ -260,10 +277,47 @@ export const testCases: TestCase[] = [
     expected: "PENDING",
     owner: "QA User",
     updated: "09:47",
+    workflowId: "ecom-v2-3ds",
     tags: ["api", "3ds", "challenge"],
     description: "Starts a 3DS option and expects a challenge/pending state.",
     steps: ["Set option=3DS", "POST checkout payload", "Assert challenge state"],
     assertions: ["status == PENDING", "challenge_url exists"],
+  },
+  {
+    id: "TC-V2-016",
+    name: "Ecom V2 REST checkout — NONE success",
+    productId: "ecom-v2",
+    flow: "checkout.create",
+    environment: "SANDBOX",
+    visibility: "Shared QA",
+    expected: "SUCCESS",
+    owner: "QA User",
+    updated: "10:35",
+    workflowId: "ecom-v2-none",
+    tags: ["api", "none", "checkout"],
+    description: "Standard Ecom V2 checkout with payment option NONE; no host-to-host routing or 3DS challenge.",
+    steps: ["Set option=NONE", "POST checkout payload", "Map provider response"],
+    assertions: ["status == SUCCESS", "reference exists", "payment_option == NONE"],
+    version: 1,
+    history: [{ version: 1, editor: "QA User", date: "24 Dec 2026", note: "Add NONE suite case" }],
+  },
+  {
+    id: "TC-V2-017",
+    name: "Ecom V2 REST checkout — H2H success",
+    productId: "ecom-v2",
+    flow: "checkout.create",
+    environment: "SANDBOX",
+    visibility: "Shared QA",
+    expected: "SUCCESS",
+    owner: "QA User",
+    updated: "10:36",
+    workflowId: "ecom-v2-h2h",
+    tags: ["api", "h2h", "checkout"],
+    description: "Host-to-Host option selected; expects an approved result without a 3DS challenge.",
+    steps: ["Set option=H2H", "POST checkout payload", "Assert approved response"],
+    assertions: ["status == SUCCESS", "reference exists", "payment_option == H2H"],
+    version: 1,
+    history: [{ version: 1, editor: "QA User", date: "24 Dec 2026", note: "Add H2H suite case" }],
   },
   {
     id: "MER-A-001",
@@ -516,47 +570,81 @@ export function createSimulatedRun(input: {
   environment: string;
   orderId: string;
   amountLabel: string;
+  option?: string;
+  merchantAccount?: string;
+  quantity?: number;
 }): Run {
   const product = getProduct(input.productId);
   const testCase = testCases.find((item) => item.id === input.caseId);
   const expected = testCase?.expected ?? "SUCCESS";
-  const passed = expected === "SUCCESS";
+  const isThreeDS = product?.adapter === "rest" && input.option === "3DS";
+  const actual = isThreeDS ? "PENDING" : "SUCCESS";
+  const passed = expected === actual;
   const idNumber = Math.max(...runs.map((item) => Number(item.id.replace("RUN-", ""))), 1046) + 1;
   const id = `RUN-${idNumber}`;
   const isWeb = product?.adapter === "web";
+  const resultClass: RunResultClass = isThreeDS ? "Pending" : passed ? "Passed" : "Failed";
+  const reference = isThreeDS
+    ? `FLC-3DS-${idNumber}`
+    : passed
+      ? isWeb
+        ? `V1-DEMO-${idNumber}`
+        : `FLC-${8293000 + idNumber}`
+      : "—";
+  const workflow = testCase?.workflowId ? getWorkflow(testCase.workflowId) : undefined;
+  const workflowSteps = workflow
+    ? buildWorkflowSnapshot(workflow, {
+        resultClass,
+        expected,
+        actual,
+        reference,
+        failureStepId: testCase?.failureStepId,
+      }).steps
+    : undefined;
+  const stepLabels = workflowSteps
+    ? workflowSteps.filter((step) => step.status !== "skipped").map((step) => step.label)
+    : undefined;
   const result: Run = {
     id,
     testCaseId: input.caseId,
+    option: input.option,
+    orderId: input.orderId,
+    amountLabel: input.amountLabel,
+    merchantAccount: input.merchantAccount,
+    quantity: input.quantity,
     caseName: testCase?.name ?? `Simulated ${product?.name ?? "product"} case`,
     productId: input.productId,
     adapter: product?.adapter ?? "web",
     environment: input.environment,
-    status: passed ? "Success" : "Failed",
-    reference: passed
-      ? isWeb
-        ? `V1-DEMO-${idNumber}`
-        : `FLC-${8293000 + idNumber}`
-      : "—",
+    status: isThreeDS ? "Pending" : passed ? "Success" : "Failed",
+    reference,
     started: "Just now",
     duration: isWeb ? "3.2s" : "1.6s",
     user: "QA User",
     trigger: "Manual",
-    steps: isWeb
-      ? ["Preflight", "Open page", "Resolve CSRF token", "Fill fields", "Submit", "Assert result"]
-      : ["Preflight", "Resolve credential", "POST checkout", "Normalize provider response"],
+    steps:
+      stepLabels ??
+      (isWeb
+        ? ["Preflight", "Open page", "Resolve CSRF token", "Fill fields", "Submit", "Assert result"]
+        : ["Preflight", "Resolve credential", "POST checkout", "Normalize provider response"]),
     caseVersion: testCase?.version ?? 1,
     expected,
-    actual: "SUCCESS",
-    resultClass: passed ? "Passed" : "Failed",
-    classificationReason: passed
-      ? "Expected SUCCESS matched actual SUCCESS; all assertions passed."
-      : `Expected ${expected}, but the simulated actual outcome was SUCCESS; at least one assertion failed.`,
+    actual,
+    resultClass,
+    classificationReason: isThreeDS
+      ? "3DS challenge opened. The final provider result is still pending; this is not counted as passed."
+      : passed
+        ? "Expected SUCCESS matched actual SUCCESS; all assertions passed."
+        : `Expected ${expected}, but the simulated actual outcome was ${actual}; at least one assertion failed.`,
     assertions: (testCase?.assertions ?? []).map((label, index) => ({
       label,
       expected: label,
       actual: passed ? label : index === 0 ? "SUCCESS" : "Not evaluated",
       status: passed ? "Passed" : index === 0 ? "Failed" : "Not run",
     })),
+    workflowId: workflow?.id,
+    workflowName: workflow?.name,
+    workflowSteps,
   };
   runs.unshift(result);
   return result;

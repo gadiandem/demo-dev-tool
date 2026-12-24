@@ -1,7 +1,6 @@
 import {
   BookOpen,
   Bot,
-  Cpu,
   FileText,
   Globe,
   History,
@@ -10,10 +9,10 @@ import {
   ListChecks,
   PlusCircle,
   Settings2,
-  ShieldCheck,
   SlidersHorizontal,
   Store,
   UserCog,
+  Workflow,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -25,8 +24,8 @@ export const sidebarData: SidebarData = {
         { title: 'Overview', url: '/', icon: LayoutDashboard },
         { title: 'New run', url: '/runs/new', icon: PlusCircle },
         { title: 'Test results', url: '/runs', icon: History },
-        { title: 'Suites', url: '/suites', icon: ListChecks },
-        { title: 'Runtime blueprint', url: '/runtime', icon: Cpu },
+        { title: 'Test suites', url: '/suites', icon: ListChecks },
+        { title: 'Workflows', url: '/workflows', icon: Workflow },
       ],
     },
     {
@@ -42,7 +41,6 @@ export const sidebarData: SidebarData = {
           icon: SlidersHorizontal,
         },
         { title: 'Roles & permissions', url: '/admin/roles', icon: UserCog },
-        { title: 'Access & OAuth2', url: '/access', icon: ShieldCheck },
       ],
     },
     {

@@ -605,8 +605,16 @@ export function NewRunPage() {
           orderId={form.orderId}
           environment={effectiveEnvironment}
           option={isWeb ? undefined : form.option}
+          merchantName={selectedMerchant?.name ?? ""}
           merchantAccount={selectedMerchant?.merchantAccount ?? ""}
           quantity={Number(form.quantity) || 0}
+          currency={form.currency}
+          custom={form.custom}
+          productName={form.productName}
+          payerFirstName={form.firstName}
+          payerLastName={form.lastName}
+          payerMobile={form.mobile}
+          payerEmail={form.email}
           onViewResult={(runId) => {
             setDialogOpen(false);
             navigate({ to: "/runs/$runId", params: { runId } });
@@ -670,8 +678,16 @@ function RunSimulationDialog({
   orderId,
   environment,
   option,
+  merchantName,
   merchantAccount,
   quantity,
+  currency,
+  custom,
+  productName,
+  payerFirstName,
+  payerLastName,
+  payerMobile,
+  payerEmail,
   onViewResult,
 }: {
   open: boolean;
@@ -682,8 +698,16 @@ function RunSimulationDialog({
   orderId: string;
   environment: string;
   option?: string;
+  merchantName: string;
   merchantAccount: string;
   quantity: number;
+  currency: string;
+  custom: string;
+  productName: string;
+  payerFirstName: string;
+  payerLastName: string;
+  payerMobile: string;
+  payerEmail: string;
   onViewResult: (runId: string) => void;
 }) {
   const [phase, setPhase] = React.useState<"review" | "running" | "done">("review");
@@ -700,14 +724,43 @@ function RunSimulationDialog({
         orderId,
         amountLabel,
         option,
+        merchantName,
         merchantAccount,
         quantity,
+        currency,
+        custom,
+        productName,
+        payer: {
+          firstName: payerFirstName,
+          lastName: payerLastName,
+          mobile: payerMobile,
+          email: payerEmail,
+        },
       });
       setCreatedRun(run);
       setPhase("done");
     }, 1800);
     return () => window.clearTimeout(timer);
-  }, [amountLabel, caseId, environment, merchantAccount, open, option, orderId, phase, product.id, quantity]);
+  }, [
+    amountLabel,
+    caseId,
+    currency,
+    custom,
+    environment,
+    merchantName,
+    merchantAccount,
+    open,
+    option,
+    orderId,
+    payerEmail,
+    payerFirstName,
+    payerLastName,
+    payerMobile,
+    phase,
+    product.id,
+    productName,
+    quantity,
+  ]);
 
   const steps = isWeb
     ? ["Resolve OAuth2 scope", "Open hosted checkout page", "Fill CSRF-protected form", "Wait for amount", "Submit and capture result"]

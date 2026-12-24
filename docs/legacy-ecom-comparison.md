@@ -69,6 +69,22 @@ The canonical four-row reference now lives in `src/services/demo/legacy-flow-ref
 - `ecom-v2-3ds` has **5 action blocks**: `POST /v2/orders` → `Create order` → `Guest payment` → `3DS authentication` (fcms Struts, `ThreedsService / MPIProcessor`) → `Partner gateway` (`host2host/redirect + ACS`, `isThreeDS=true`).
 - Test cases carry `workflowId`; `createSimulatedRun` takes a point-in-time workflow snapshot. **View result** opens the full page `/runs/$runId` (the old `?run=` deep link redirects there) with a read-only workflow graph, every step status/message and the assertion/evidence sections. Legacy seeded runs reconstruct the snapshot from their linked case. A V1 invalid-amount run fails at `Accept hosted request`; a 3DS run stops Pending at `3DS authentication`; a passed H2H run shows all four action blocks Passed.
 
+## Checkout order list alignment
+
+The legacy ecommerce-order lists inspected for this screen are shared order registers rather than separate V1/V2 pages:
+
+- **Merchant history register:** `/user/orders.do` (`fcms/WebContent/WEB-INF/struts-config.xml:761`, tile `.user.orders` → `WebContent/user/orders.jsp` via `WEB-INF/tiles-defs.xml:574`; search in `fcms/src/com/fmt/actions/EcommerceOrderAction.java:69`). `orders.jsp` filters by date range, ecom type, status, country, payment type, merchant, order/FloCash/trace/txn IDs, payer/cardholder, amount, currency, ticket and installment; columns include merchant, order date, reference, custom, amount, currency, country, payment option, status/message and detail.
+- **Operations register:** `adminnew` renders `/reports/ecommorders.html` from `WebContent/WEB-INF/views/devoops/reports/ecommerceorder.jsp` (controller `EcommerceOrderController.java:214`). It adds Ecom/deposit IDs, merchant email, amount range, currency, status, payment partner, payment option, partner merchant/order refs, FloCash partner ref, ticket status and installment filters; columns include create date, merchant, deposit ID, currency, amount, status/message, custom, partner refs and action. The newer React admin keeps the same “Ecommerce Orders” register at `flocashadminreact/src/views/reports/ecommerce-order.tsx:46`.
+
+The demo does not copy the full ops search form. `/checkouts` keeps one shared register and makes the differences explicit:
+
+- **All services** shows common columns: Order (merchant order ID + FloCash Ecom ID/trace), Service / flow, Merchant, Source (run/result), Amount, Status, Created and Action.
+- **Ecom V1** switches Hosted page, Customer and Payment columns (V1 hosted-checkout fields) in place of Service/Merchant/Source.
+- **Ecom V2** switches Option, Partner / flags and Partner ref columns (deposit ID and 3DS/H2H flags live in detail), matching the V2 partner-processor / Host2HostImpl / MPI paths.
+- Shared filters stay in place across tabs: free-text search (order, trace, merchant, payer, partner, refs, status, message), environment, status, flow/option and created-date range, with a single **Clear filters** action. A row opens a read-only detail dialog with common summary, payer, service-specific fields and a link to the linked run.
+
+`src/services/demo/checkout-orders.ts` seeds 13 orders across both services and all three V2 options. `createSimulatedRun` records a new order only when the captured workflow shows Create order passed: a V1 invalid-amount run fails before order creation, while a 3DS run creates a `PENDING` order. New orders stay in-memory until reload.
+
 ## Legacy source notes for future code generation
 
 - **V2 naming:** `OrderAPIV2` exposes `POST /v2/orders` and dispatches `CreateOrderV2`; its `run()` calls `com.flocash.rest.services.v2.OrderService.createOrder` (line 255). A separate method named `createOrderV2` exists in the older `com.flocash.rest.services.OrderService` (line 352). Keep the route, controller and service names distinct when generating code.

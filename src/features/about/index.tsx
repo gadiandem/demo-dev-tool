@@ -59,9 +59,9 @@ const atAGlance = [
   },
   {
     icon: Layers3,
-    value: '13 + 2',
+    value: '14 + 2',
     label: 'Screens',
-    detail: '13 workflow screens + Wiki/About',
+    detail: '14 workflow screens + Wiki/About',
     tone: 'bg-violet-50 text-violet-700',
   },
   {
@@ -89,7 +89,7 @@ const architecturePillars = [
   {
     icon: Database,
     title: 'Demo data boundary',
-    body: 'Feature API modules read services/demo/mock-db. services/http.ts is prepared for a backend but no feature calls it yet.',
+    body: 'Feature API modules read services/demo/mock-db and the in-memory checkout-orders store. services/http.ts is prepared for a backend but no feature calls it yet.',
     tone: 'bg-amber-50 text-amber-700',
   },
 ]
@@ -377,7 +377,7 @@ export function AboutPage() {
             />
             <ArchifyFrame
               title='Flocash Demo Tool — Capability Map'
-              description='Workspace, Administration, Documentation, and Assistance; includes 13 workflow screens plus Wiki/About.'
+              description='Workspace, Administration, Documentation, and Assistance, plus the Wiki/About guides and the Checkout orders reference.'
               src='/diagrams/07-feature-capability-map.html'
               height={2120}
             />
@@ -484,9 +484,10 @@ export function AboutPage() {
               height={1410}
             />
             <div className='mt-4 text-sm leading-relaxed text-muted-foreground'>
-              Migration status: <strong className='text-foreground'>results</strong>{' '}
-              and <strong className='text-foreground'>dynamic-params</strong> have
-              full hook + API + Query boundaries. Other screens still read the mock
+              Migration status: <strong className='text-foreground'>results</strong>,{' '}
+              <strong className='text-foreground'>dynamic-params</strong> and{' '}
+              <strong className='text-foreground'>checkout-orders</strong> have full
+              hook + API + Query boundaries. Other screens still read the mock
               repository directly and are tracked as technical debt in
               docs/ARCHITECTURE.md.
             </div>
@@ -515,6 +516,22 @@ export function AboutPage() {
                 <h3 className='mb-3 text-base font-semibold'>Result classification reference</h3>
                 <ResultClassificationReference />
               </div>
+              <p className='text-sm leading-relaxed text-muted-foreground'>
+                Ecommerce orders are modelled separately from test runs. The{' '}
+                <Link
+                  to='/checkouts'
+                  className='font-medium text-teal-700 underline-offset-4 hover:underline'
+                >
+                  Checkout orders
+                </Link>{' '}
+                screen reads a shared list of V1 hosted and V2 NONE/H2H/3DS orders
+                through its feature hook and API. V1 rows expose hosted-page,
+                customer and payment fields; V2 rows expose option, partner/flags
+                and partner references. A simulated checkout run records an order
+                only after the Create order action passes, so the V1 invalid-amount
+                case produces no order while a pending 3DS run creates a PENDING
+                order. The list is in-memory and resets on reload.
+              </p>
             </div>
           </section>
 

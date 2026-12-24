@@ -1,4 +1,5 @@
 import { buildWorkflowSnapshot, getWorkflow, type WorkflowSnapshotStep } from "./workflows";
+import { recordCheckoutOrderFromRun } from "./checkout-orders";
 
 export type AdapterKind = "web" | "rest";
 export type RunStatus = "Success" | "Failed" | "Pending" | "Incomplete" | "Skipped";
@@ -571,8 +572,18 @@ export function createSimulatedRun(input: {
   orderId: string;
   amountLabel: string;
   option?: string;
+  merchantName?: string;
   merchantAccount?: string;
   quantity?: number;
+  currency?: string;
+  custom?: string;
+  productName?: string;
+  payer?: {
+    firstName?: string;
+    lastName?: string;
+    mobile?: string;
+    email?: string;
+  };
 }): Run {
   const product = getProduct(input.productId);
   const testCase = testCases.find((item) => item.id === input.caseId);
@@ -647,6 +658,25 @@ export function createSimulatedRun(input: {
     workflowSteps,
   };
   runs.unshift(result);
+  recordCheckoutOrderFromRun({
+    productId: input.productId,
+    option: input.option,
+    environment: input.environment,
+    merchantName: input.merchantName,
+    merchantAccount: input.merchantAccount,
+    amountLabel: input.amountLabel,
+    currency: input.currency,
+    quantity: input.quantity,
+    orderId: input.orderId,
+    custom: input.custom,
+    productName: input.productName,
+    payer: input.payer,
+    reference: result.reference,
+    resultClass: result.resultClass,
+    workflowSteps: result.workflowSteps,
+    runId: result.id,
+    createdBy: result.user,
+  });
   return result;
 }
 

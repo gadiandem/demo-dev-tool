@@ -111,6 +111,7 @@ const featureGroups = [
       ['Overview', '/', 'Product snapshot: available products and recent runs.'],
       ['New run', '/runs/new', 'Choose Ecom V1/V2 or a suite template, adjust inputs, then review and run a simulation. Save the setup as a private template.'],
       ['Test results', '/runs', 'Run history, filters, classification, assertions, and evidence. Supports deep links with ?run=RUN-…'],
+      ['Checkout orders', '/checkouts', 'Unified ecommerce-order list for Ecom V1 hosted checkout and Ecom V2 NONE, H2H and 3DS. Service tabs switch the columns; search, environment, status, flow and date filters narrow the list. Open a row for payer, partner, refs and linked-run details.'],
       ['Test suites', '/suites', 'Shared Ecom V1 and Ecom V2 suite templates (NONE, H2H, 3DS) plus private custom templates. Use, clone, or delete your own templates.'],
       ['Workflows', '/workflows', 'Workflow designer for the single Ecom V1 hosted flow and the Ecom V2 NONE, H2H and 3DS flows. Open a graph to step through it; view a result to see the captured step snapshot.'],
     ],
@@ -173,6 +174,10 @@ const faqs = [
   [
     'Does a run call the FloCash API or open a real browser?',
     'No. Run in SANDBOX is a browser-side simulation; it does not call FloCash APIs, OAuth2 providers, Playwright, or a real checkout.',
+  ],
+  [
+    'Where can I see the ecommerce orders created by checkout runs?',
+    'Open Checkout orders (/checkouts). Switch the service tabs to see hosted V1 columns (hosted page, customer, payment) or V2 columns (option, partner/flags, partner refs). A checkout order is recorded after the workflow reaches Create order; Ecom V1 invalid-amount runs fail before that action, while 3DS runs appear as PENDING. New simulated orders stay until the page is reloaded.',
   ],
   [
     'I changed my demo password. How do I restore the default?',

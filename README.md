@@ -26,6 +26,20 @@ Demo account (mock login):
 
 The authenticated header is sticky: it hides while scrolling down and slides back on upward scroll, so the sidebar toggle, search, theme and profile controls remain reachable without returning to the top.
 
+## Deploy to Vercel with GitHub Actions
+
+`.github/workflows/deploy-vercel.yml` runs on every push to `main` and can also be started manually with `workflow_dispatch`. It installs dependencies with `npm ci`, lints, pulls the Vercel production environment, builds the Vercel artifact and deploys with `vercel deploy --prebuilt --prod`. `vercel.json` supplies the Vite build settings and SPA rewrite so direct links such as `/workflows/ecom-v2-none` or `/runs/RUN-1046` work on refresh.
+
+Add these **GitHub repository secrets** (Settings → Secrets and variables → Actions):
+
+- `VERCEL_TOKEN` — a Vercel access token from Account Settings → Tokens.
+- `VERCEL_ORG_ID` — `orgId` from `.vercel/project.json` after running `npx vercel link` locally.
+- `VERCEL_PROJECT_ID` — `projectId` from the same file.
+
+Optional repository variable: `VITE_APP_ENVIRONMENT`. The workflow defaults it to `PRODUCTION` when the variable is not set. Values are written into Vite at build time. `.vercel/` is local-only and ignored by git.
+
+Setup steps: create or import the project in Vercel, run `npx vercel link` once in this folder, copy the two IDs above into GitHub secrets, then push to `main` (or run the workflow manually). If Vercel's Git integration is also connected, disable its automatic deployments to avoid deploying twice.
+
 ## Brand assets and environment
 
 Brand artwork is derived from the official FloCash demo assets. The bright-green mark is rebuilt at higher resolution on a transparent background. The `FloCash` wordmark and the script tagline `Let your cash flow` are split into transparent dark/light PNGs, so the tagline is the brand line below the wordmark. The tagline was re-rendered at high resolution from a matching script face so it stays legible in the compact sidebar and mobile lockup.
@@ -74,6 +88,18 @@ See `docs/legacy-ecom-comparison.md` for the legacy `floecommerce`/`ecomv2` sour
 - `/runtime` (Runtime blueprint) and `/access` (Access & OAuth2) are hidden from navigation and redirect to Overview. Their source files remain for re-enable later.
 - New run no longer renders the right-hand Execution plan, target details or Request preview. Overview no longer renders Runtime snapshot, Review note or demo-stack footer blocks.
 
+## Checkout orders
+
+Open **Checkout orders** (`/checkouts`) for the unified ecommerce-order list. It combines the Ecom V1 hosted flow and Ecom V2 `NONE`, `H2H`, `3DS` into one screen with service tabs that switch the relevant columns:
+
+- **All services** shows the shared order, service/flow, merchant, source run, amount, status, created and action columns.
+- **Ecom V1 · Hosted** shows hosted page, customer and payment fields.
+- **Ecom V2 · NONE / H2H / 3DS** shows option, partner/flags and partner references.
+
+Use the search box (order/trace/merchant/payer/partner/ref/status/message), environment, status, flow/option and created-date filters together; **Clear filters** resets all of them. Open a row to see payer details, service-specific fields and a link to the linked run. New simulated checkout runs append an order to the in-memory list only after the workflow reaches **Create order**: a V1 invalid-amount run produces no order and a pending 3DS run creates a PENDING order. Like runs, these orders reset on reload.
+
+The feature is isolated under `src/features/checkout-orders/` (route → page → components → `useCheckoutOrders` → API → `src/services/demo/checkout-orders.ts`). The legacy comparison and field rationale are in `docs/legacy-ecom-comparison.md`.
+
 ## Data tables and dynamic parameters
 
 - Long tables use the shared `TablePagination` component with page-size selection and first/previous/next/last controls. Filtered tables reset to page 1 when a filter changes.
@@ -105,7 +131,8 @@ See `docs/legacy-ecom-comparison.md` for the legacy `floecommerce`/`ecomv2` sour
 | `/runs/new?product=ecom-v2` | Ecom V2 REST run | Adapter inputs + masked request preview |
 | `/cases` | Test case library | Administration: search/filter, visibility, version history, results link |
 | `/suites` | Regression suites | Suite library and per-suite outcomes |
-| `/runs` | Test results | Result history, filters by case/service/env/classification; detail sheet with assertions and evidence |
+| `/runs` | Test results | Result history, filters by case/service/env/classification; full detail page at `/runs/<runId>` with workflow snapshot, assertions and evidence |
+| `/checkouts` | Checkout orders | Unified Ecom V1 hosted and Ecom V2 NONE/H2H/3DS order list; service-aware columns, search/filters, detail dialog and run link |
 | `/runtime` | Runtime blueprint | OAuth2, LocMemCache, Django-Q2 ORM, adapters |
 | `/access` | Access & OAuth2 | Users, OAuth2 clients, access requests, audit, session policy |
 | `/admin/environments` | Environments | Environment registry, services, risk, status |
@@ -146,6 +173,7 @@ npm run build
 ## Architecture notes
 
 - **Demo data:** `src/services/demo/mock-db.ts` is the in-memory mock database used while there is no backend. It must not be imported directly by new feature components; use a feature hook + api module as the boundary.
+- **Checkout orders:** `src/services/demo/checkout-orders.ts` owns the ecommerce-order records. `createSimulatedRun` appends orders through `recordCheckoutOrderFromRun`; the screen reads only through its feature API/hook. Seeded orders are in-memory and reset on reload.
 - **Result classification:** Passed, Failed, Pending, Incomplete, Skipped, Unknown, Tool error. Only **Passed** counts as a pass; the result detail sheet shows expected vs actual, assertions, step trace and evidence.
 - **Dynamic dictionaries:** `flocash_category` rows are identified by `table_name` + `field_name`; order and active status drive selects. New run currency/payment option and the Test results service filter read from this catalog.
 - **Security:** no Clerk/SSO/external auth provider, no tokens in `localStorage`, no external font or brand-asset requests from the app shell. The demo OAuth2 flow is simulated; production must use the authorization server + PKCE.

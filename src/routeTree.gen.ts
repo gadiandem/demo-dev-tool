@@ -17,6 +17,7 @@ import { Route as AuthenticatedAboutRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAccessRouteImport } from './routes/_authenticated/access'
 import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
 import { Route as AuthenticatedCasesRouteImport } from './routes/_authenticated/cases'
+import { Route as AuthenticatedCheckoutsRouteImport } from './routes/_authenticated/checkouts'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedRuntimeRouteImport } from './routes/_authenticated/runtime'
 import { Route as AuthenticatedSuitesRouteImport } from './routes/_authenticated/suites'
@@ -69,6 +70,11 @@ const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
 const AuthenticatedCasesRoute = AuthenticatedCasesRouteImport.update({
   id: '/cases',
   path: '/cases',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCheckoutsRoute = AuthenticatedCheckoutsRouteImport.update({
+  id: '/checkouts',
+  path: '/checkouts',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/access': typeof AuthenticatedAccessRoute
   '/assistant': typeof AuthenticatedAssistantRoute
   '/cases': typeof AuthenticatedCasesRoute
+  '/checkouts': typeof AuthenticatedCheckoutsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/runtime': typeof AuthenticatedRuntimeRoute
   '/suites': typeof AuthenticatedSuitesRoute
@@ -178,6 +185,7 @@ export interface FileRoutesByTo {
   '/access': typeof AuthenticatedAccessRoute
   '/assistant': typeof AuthenticatedAssistantRoute
   '/cases': typeof AuthenticatedCasesRoute
+  '/checkouts': typeof AuthenticatedCheckoutsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/runtime': typeof AuthenticatedRuntimeRoute
   '/suites': typeof AuthenticatedSuitesRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   '/_authenticated/access': typeof AuthenticatedAccessRoute
   '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/cases': typeof AuthenticatedCasesRoute
+  '/_authenticated/checkouts': typeof AuthenticatedCheckoutsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/runtime': typeof AuthenticatedRuntimeRoute
   '/_authenticated/suites': typeof AuthenticatedSuitesRoute
@@ -229,6 +238,7 @@ export interface FileRouteTypes {
     | '/access'
     | '/assistant'
     | '/cases'
+    | '/checkouts'
     | '/profile'
     | '/runtime'
     | '/suites'
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/access'
     | '/assistant'
     | '/cases'
+    | '/checkouts'
     | '/profile'
     | '/runtime'
     | '/suites'
@@ -275,6 +286,7 @@ export interface FileRouteTypes {
     | '/_authenticated/access'
     | '/_authenticated/assistant'
     | '/_authenticated/cases'
+    | '/_authenticated/checkouts'
     | '/_authenticated/profile'
     | '/_authenticated/runtime'
     | '/_authenticated/suites'
@@ -354,6 +366,13 @@ declare module '@tanstack/react-router' {
       path: '/cases'
       fullPath: '/cases'
       preLoaderRoute: typeof AuthenticatedCasesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/checkouts': {
+      id: '/_authenticated/checkouts'
+      path: '/checkouts'
+      fullPath: '/checkouts'
+      preLoaderRoute: typeof AuthenticatedCheckoutsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profile': {
@@ -462,6 +481,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccessRoute: typeof AuthenticatedAccessRoute
   AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
   AuthenticatedCasesRoute: typeof AuthenticatedCasesRoute
+  AuthenticatedCheckoutsRoute: typeof AuthenticatedCheckoutsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedRuntimeRoute: typeof AuthenticatedRuntimeRoute
   AuthenticatedSuitesRoute: typeof AuthenticatedSuitesRoute
@@ -484,6 +504,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccessRoute: AuthenticatedAccessRoute,
   AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
   AuthenticatedCasesRoute: AuthenticatedCasesRoute,
+  AuthenticatedCheckoutsRoute: AuthenticatedCheckoutsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedRuntimeRoute: AuthenticatedRuntimeRoute,
   AuthenticatedSuitesRoute: AuthenticatedSuitesRoute,

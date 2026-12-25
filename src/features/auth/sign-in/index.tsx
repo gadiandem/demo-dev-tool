@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PasswordInput } from '@/components/password-input'
+import { recaptchaConfig } from '@/config/environment'
 import { AuthShell } from '@/features/auth/components/auth-shell'
+import { RecaptchaCheckbox } from '@/features/auth/components/recaptcha-checkbox'
 import { useAuth } from '@/features/auth/hooks/use-auth'
 import { safeAuthRedirect } from '@/lib/auth-redirect'
 
@@ -19,16 +21,38 @@ export function SignInPage() {
   const [password, setPassword] = React.useState('demo')
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState('')
+  const [captchaToken, setCaptchaToken] = React.useState('')
+  const [captchaResetKey, setCaptchaResetKey] = React.useState(0)
+  const handleCaptchaTokenChange = React.useCallback((token: string) => {
+    setCaptchaToken(token)
+    if (token) setError('')
+  }, [])
+  const recaptchaMisconfigured =
+    recaptchaConfig.enabled && !recaptchaConfig.siteKey
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
+    if (recaptchaMisconfigured) {
+      setError(
+        'reCAPTCHA is enabled but the site key is missing. Set VITE_RECAPTCHA_SITE_KEY and redeploy.'
+      )
+      return
+    }
+    if (recaptchaConfig.enabled && !captchaToken) {
+      setError('Please complete the reCAPTCHA check before logging in.')
+      return
+    }
     setLoading(true)
     try {
       await signIn(email, password)
       navigate({ to: returnTo, replace: true })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to sign in.')
+      if (recaptchaConfig.enabled) {
+        setCaptchaToken('')
+        setCaptchaResetKey((key) => key + 1)
+      }
     } finally {
       setLoading(false)
     }
@@ -65,13 +89,33 @@ export function SignInPage() {
           />
         </div>
 
+        {recaptchaConfig.enabled &&
+          (recaptchaConfig.siteKey ? (
+            <RecaptchaCheckbox
+              key={captchaResetKey}
+              siteKey={recaptchaConfig.siteKey}
+              onTokenChange={handleCaptchaTokenChange}
+            />
+          ) : (
+            <Alert variant='destructive'>
+              <AlertDescription>
+                reCAPTCHA is enabled but the site key is missing. Set{' '}
+                <code>VITE_RECAPTCHA_SITE_KEY</code> and redeploy.
+              </AlertDescription>
+            </Alert>
+          ))}
+
         {error && (
           <Alert variant='destructive'>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
-        <Button className='w-full' type='submit' disabled={loading}>
+        <Button
+          className='w-full'
+          type='submit'
+          disabled={loading || recaptchaMisconfigured}
+        >
           {loading ? (
             <Loader2 className='mr-2 h-4 w-4 animate-spin' />
           ) : (

@@ -45,7 +45,7 @@ const quickStart = [
   {
     icon: KeyRound,
     title: '1 · Sign in and identify your scope',
-    body: 'Open /sign-in and enter a demo email with demo, or choose Sign Up to create a local QA User account with your name, email and password. New accounts are stored in this browser tab and sign in automatically. The header badge shows the role and environment in effect. Use the avatar menu to open Profile for display name, profile image and password changes.',
+    body: 'Open /sign-in and enter a demo email with demo, or choose Sign Up to create a local QA User account with your name, email and password. If this deployment enables Google reCAPTCHA, tick “I’m not a robot” before Login. New accounts are stored in this browser tab and sign in automatically. The header badge shows the role and environment in effect. Use the avatar menu to open Profile for display name, profile image and password changes.',
     tone: 'bg-sky-50 text-sky-700',
   },
   {
@@ -186,6 +186,10 @@ const faqs = [
   [
     'How do I create an account?',
     'Choose Sign Up below the Login button on /sign-in. Enter full name, email, password and confirm password; no other fields are required. The new QA User account signs in automatically and is kept in this browser tab, so closing the tab removes it. @flocash.local addresses are reserved for the built-in demo accounts; registered accounts use their own password and never receive Admin scope.',
+  ],
+  [
+    'Why is there a reCAPTCHA checkbox on login?',
+    'Some deployments enable Google reCAPTCHA v2 for the login form. Tick “I’m not a robot” before Login; a failed login resets the checkbox, so verify again on the next attempt. The GitHub Actions deployment toggles it with the repository variables VITE_RECAPTCHA_ENABLED and VITE_RECAPTCHA_SITE_KEY, and a redeploy is required after changing them. This demo has no backend token verification, so it is a client-side check only; production needs server-side verification with the reCAPTCHA secret.',
   ],
   [
     'How do I change my profile image?',

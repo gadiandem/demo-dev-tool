@@ -136,7 +136,7 @@ const securityCards = [
   {
     icon: ShieldCheck,
     title: 'Auth boundary',
-    body: 'The route beforeLoad guard checks the in-memory user. useSessionWatch handles idle/expiry redirect and safe return path. Sign Up creates a tab-scoped local QA User account (name, email, own password hash) and signs in; @flocash.local stays reserved for demo accounts. No Clerk, SSO or external identity provider.',
+    body: 'The route beforeLoad guard checks the in-memory user. useSessionWatch handles idle/expiry redirect and safe return path. Sign Up creates a tab-scoped local QA User account (name, email, own password hash) and signs in; @flocash.local stays reserved for demo accounts. Optional login reCAPTCHA is a client-side gate only and requires a token before mock sign-in. No Clerk, SSO or external identity provider.',
   },
   {
     icon: GitBranch,
@@ -146,13 +146,14 @@ const securityCards = [
   {
     icon: LockKeyhole,
     title: 'Supply chain & secrets',
-    body: 'Template examples and unused auth libraries were removed. No external fonts, analytics or remote brand assets are loaded; secrets are never displayed, only references.',
+    body: 'Template examples and unused auth libraries were removed. No external fonts, analytics or remote brand assets are loaded; optional Google reCAPTCHA loads only when VITE_RECAPTCHA_ENABLED is on. reCAPTCHA secrets are never exposed through VITE_* variables; secrets are never displayed, only references.',
   },
 ]
 
 const limits = [
   'Most data is in-memory; reloading resets newly added rows, simulated runs and checkout orders. Self-registered accounts and display-name overrides are tab-scoped sessionStorage and disappear when the tab closes.',
   'OAuth2 is simulated locally in the browser; there is no real authorization server, token endpoint, or BFF yet.',
+  'The optional login reCAPTCHA loads Google’s v2 checkbox when enabled, but this demo has no backend to call Google siteverify. Production must verify the token server-side with the reCAPTCHA secret key.',
   'There is no backend API: services/http.ts exists, but no feature calls it yet; adapters, queue, and cache are target design only.',
   'The demo menu shows every screen to every account; role scope is not real route-level security. A production backend must enforce permissions.',
   'The AI assistant is a Phase 5 placeholder; it does not call a model or any third-party service.',

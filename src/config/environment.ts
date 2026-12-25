@@ -23,3 +23,17 @@ const environmentTone: Record<string, string> = {
 
 export const appEnvironmentTone =
   environmentTone[appEnvironment] ?? 'bg-slate-600 text-white'
+
+function envFlag(value: string | undefined) {
+  const normalized = (value ?? '').trim().toLowerCase()
+  return ['1', 'true', 'yes', 'on'].includes(normalized)
+}
+
+/**
+ * The login reCAPTCHA is a deploy-time toggle. The site key is public; a
+ * reCAPTCHA secret must never be exposed through a VITE_* variable.
+ */
+export const recaptchaConfig = {
+  enabled: envFlag(import.meta.env.VITE_RECAPTCHA_ENABLED),
+  siteKey: (import.meta.env.VITE_RECAPTCHA_SITE_KEY ?? '').trim(),
+}

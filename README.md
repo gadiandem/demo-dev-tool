@@ -38,9 +38,24 @@ Add these **GitHub repository secrets** (Settings → Secrets and variables → 
 - `VERCEL_ORG_ID` — `orgId` from `.vercel/project.json` after running `npx vercel link` locally.
 - `VERCEL_PROJECT_ID` — `projectId` from the same file.
 
-Optional repository variable: `VITE_APP_ENVIRONMENT`. The workflow defaults it to `PRODUCTION` when the variable is not set. Values are written into Vite at build time. `.vercel/` is local-only and ignored by git.
+Optional repository variable: `VITE_APP_ENVIRONMENT`. The workflow defaults it to `SANDBOX` when the variable is not set. Values are written into Vite at build time. `.vercel/` is local-only and ignored by git.
 
 Setup steps: create or import the project in Vercel, run `npx vercel link` once in this folder, copy the two IDs above into GitHub secrets, then push to `main` (or run the workflow manually). If Vercel's Git integration is also connected, disable its automatic deployments to avoid deploying twice.
+
+## Login reCAPTCHA (deploy-time toggle)
+
+The login card can show a Google reCAPTCHA v2 **“I’m not a robot”** checkbox. It is off by default so local development and tests do not load Google scripts.
+
+- `VITE_RECAPTCHA_ENABLED` — `true`/`1`/`yes`/`on` enables the challenge; `false` or unset disables it.
+- `VITE_RECAPTCHA_SITE_KEY` — public reCAPTCHA v2 site key. Never put the reCAPTCHA secret key in a `VITE_*` variable.
+
+When enabled with a site key, the widget loads only on `/sign-in`. Login is blocked until the checkbox provides a token; a failed login resets the widget so the next attempt needs a fresh check. When disabled, no script, Google request or widget is loaded. If reCAPTCHA is enabled but the site key is missing, the login page shows a configuration error and disables Login.
+
+For GitHub Actions deploys, add these as **repository variables** (Settings → Secrets and variables → Actions → **Variables**, not secrets): `VITE_RECAPTCHA_ENABLED=true` and `VITE_RECAPTCHA_SITE_KEY=<your site key>`. The workflow passes both into the Vite build. To switch the challenge off later, set `VITE_RECAPTCHA_ENABLED=false` and redeploy with **Actions → Deploy to Vercel → Run workflow** (or push to `main`). Vite inlines these values at build time, so a fresh deploy is required after editing the variables.
+
+Create the site in Google's reCAPTCHA admin console with type **v2 “I'm not a robot” checkbox** and add the Vercel production domain to its allowed domains. For local smoke tests, use a Google-provided v2 test key, never a production key.
+
+> Security limitation: this demo has no backend, so reCAPTCHA is a client-side gate only. The login page requires a token before calling the mock `signIn`, but it cannot verify the token with Google's `siteverify` API without exposing the secret key. Production must verify the token server-side with the secret key.
 
 ## Brand assets and environment
 
@@ -121,6 +136,7 @@ The feature is isolated under `src/features/checkout-orders/` (route → page �
   - access 30m, refresh / absolute session 8h, idle 15m, proactive refresh at 2m
   - unauthenticated routes redirect to `/sign-in?redirect=...`; after login the user returns to the previous path
   - **Sign Up** (`/sign-up`) creates a local QA User account with full name, email, password and confirmation, then signs in automatically. Accounts and password hashes live in `sessionStorage` for the tab; `@flocash.local` addresses stay reserved for demo accounts and self-registration never grants Admin scope. The login and registration cards share one centered white layout.
+  - Optional login reCAPTCHA is controlled by `VITE_RECAPTCHA_ENABLED` + `VITE_RECAPTCHA_SITE_KEY`; the component only loads Google's script when enabled and resets after a failed login. This is a client-side token gate for the demo, not server-side bot protection.
 - **Removed examples and unused third-party packages:** apps, chats, tasks, users, settings, auth examples, Clerk, Recharts, Faker, and external font requests. External brand icons were removed with the template demo assets. No external auth provider or SSO.
 - **Kept popular base libraries:** TanStack Router / Query / Table, axios, React Hook Form, zod, Radix UI primitives, lucide-react, sonner, Tailwind CSS.
 - **Server state:** TanStack Query is wired in `src/main.tsx` with a shared QueryClient. New data reads/mutations should use feature hooks + service modules (see `docs/ARCHITECTURE.md`).
@@ -130,7 +146,7 @@ The feature is isolated under `src/features/checkout-orders/` (route → page �
 
 | Route | Screen | Notes |
 |---|---|---|
-| `/sign-in` | Login | Centered white card with logo + app title, Email + Password (with show/hide eye toggle), Login and Sign Up; local mock OAuth2 flow; `/login` redirects here |
+| `/sign-in` | Login | Centered white card with logo + app title, Email + Password (with show/hide eye toggle), optional Google reCAPTCHA v2 checkbox (env-toggled), Login and Sign Up; local mock OAuth2 flow; `/login` redirects here |
 | `/sign-up` | Create account | Basic registration: full name, email, password, confirm password; creates a local QA User and signs in; redirects back to the safe return path |
 | `/` | Overview | Product cards, runtime snapshot, recent runs |
 | `/runs/new?product=ecom-v1` | Ecom V1 web run | Hosted checkout fields + Playwright mapping |

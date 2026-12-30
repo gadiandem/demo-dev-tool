@@ -59,9 +59,9 @@ const atAGlance = [
   },
   {
     icon: Layers3,
-    value: '14 + 2',
+    value: '15 + 2',
     label: 'Screens',
-    detail: '14 workflow screens + Wiki/About',
+    detail: '15 workflow screens + Wiki/About',
     tone: 'bg-violet-50 text-violet-700',
   },
   {
@@ -151,12 +151,12 @@ const securityCards = [
 ]
 
 const limits = [
-  'Most data is in-memory; reloading resets newly added rows, simulated runs and checkout orders. Self-registered accounts and display-name overrides are tab-scoped sessionStorage and disappear when the tab closes.',
+  'Most data is in-memory; reloading resets newly added rows, simulated runs and checkout orders. Release plan edits, profile image overrides and private suite templates live in localStorage and survive reload. Self-registered accounts and display-name overrides are tab-scoped sessionStorage and disappear when the tab closes.',
   'OAuth2 is simulated locally in the browser; there is no real authorization server, token endpoint, or BFF yet.',
   'There is no backend API: services/http.ts exists, but no feature calls it yet; adapters, queue, and cache are target design only.',
   'The demo menu shows every screen to every account; role scope is not real route-level security. A production backend must enforce permissions.',
   'The AI assistant is a Phase 5 placeholder; it does not call a model or any third-party service.',
-  'Results, Dynamic parameters and Checkout orders are the reference slices with hook/API boundaries; other legacy screens are being extracted according to docs/ARCHITECTURE.md.',
+  'Results, Dynamic parameters, Checkout orders and Release plan are the reference slices with hook/API boundaries; other legacy screens are being extracted according to docs/ARCHITECTURE.md.',
 ]
 
 function SectionHeading({

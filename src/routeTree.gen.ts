@@ -20,6 +20,7 @@ import { Route as AuthenticatedAssistantRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCasesRouteImport } from './routes/_authenticated/cases'
 import { Route as AuthenticatedCheckoutsRouteImport } from './routes/_authenticated/checkouts'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedReleasePlanRouteImport } from './routes/_authenticated/release-plan'
 import { Route as AuthenticatedRuntimeRouteImport } from './routes/_authenticated/runtime'
 import { Route as AuthenticatedSuitesRouteImport } from './routes/_authenticated/suites'
 import { Route as AuthenticatedWikiRouteImport } from './routes/_authenticated/wiki'
@@ -88,6 +89,12 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedReleasePlanRoute =
+  AuthenticatedReleasePlanRouteImport.update({
+    id: '/release-plan',
+    path: '/release-plan',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRuntimeRoute = AuthenticatedRuntimeRouteImport.update({
   id: '/runtime',
   path: '/runtime',
@@ -171,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/cases': typeof AuthenticatedCasesRoute
   '/checkouts': typeof AuthenticatedCheckoutsRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/release-plan': typeof AuthenticatedReleasePlanRoute
   '/runtime': typeof AuthenticatedRuntimeRoute
   '/suites': typeof AuthenticatedSuitesRoute
   '/wiki': typeof AuthenticatedWikiRoute
@@ -195,6 +203,7 @@ export interface FileRoutesByTo {
   '/cases': typeof AuthenticatedCasesRoute
   '/checkouts': typeof AuthenticatedCheckoutsRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/release-plan': typeof AuthenticatedReleasePlanRoute
   '/runtime': typeof AuthenticatedRuntimeRoute
   '/suites': typeof AuthenticatedSuitesRoute
   '/wiki': typeof AuthenticatedWikiRoute
@@ -222,6 +231,7 @@ export interface FileRoutesById {
   '/_authenticated/cases': typeof AuthenticatedCasesRoute
   '/_authenticated/checkouts': typeof AuthenticatedCheckoutsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/release-plan': typeof AuthenticatedReleasePlanRoute
   '/_authenticated/runtime': typeof AuthenticatedRuntimeRoute
   '/_authenticated/suites': typeof AuthenticatedSuitesRoute
   '/_authenticated/wiki': typeof AuthenticatedWikiRoute
@@ -250,6 +260,7 @@ export interface FileRouteTypes {
     | '/cases'
     | '/checkouts'
     | '/profile'
+    | '/release-plan'
     | '/runtime'
     | '/suites'
     | '/wiki'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/cases'
     | '/checkouts'
     | '/profile'
+    | '/release-plan'
     | '/runtime'
     | '/suites'
     | '/wiki'
@@ -300,6 +312,7 @@ export interface FileRouteTypes {
     | '/_authenticated/cases'
     | '/_authenticated/checkouts'
     | '/_authenticated/profile'
+    | '/_authenticated/release-plan'
     | '/_authenticated/runtime'
     | '/_authenticated/suites'
     | '/_authenticated/wiki'
@@ -400,6 +413,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/release-plan': {
+      id: '/_authenticated/release-plan'
+      path: '/release-plan'
+      fullPath: '/release-plan'
+      preLoaderRoute: typeof AuthenticatedReleasePlanRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/runtime': {
@@ -503,6 +523,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCasesRoute: typeof AuthenticatedCasesRoute
   AuthenticatedCheckoutsRoute: typeof AuthenticatedCheckoutsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedReleasePlanRoute: typeof AuthenticatedReleasePlanRoute
   AuthenticatedRuntimeRoute: typeof AuthenticatedRuntimeRoute
   AuthenticatedSuitesRoute: typeof AuthenticatedSuitesRoute
   AuthenticatedWikiRoute: typeof AuthenticatedWikiRoute
@@ -526,6 +547,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCasesRoute: AuthenticatedCasesRoute,
   AuthenticatedCheckoutsRoute: AuthenticatedCheckoutsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedReleasePlanRoute: AuthenticatedReleasePlanRoute,
   AuthenticatedRuntimeRoute: AuthenticatedRuntimeRoute,
   AuthenticatedSuitesRoute: AuthenticatedSuitesRoute,
   AuthenticatedWikiRoute: AuthenticatedWikiRoute,

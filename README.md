@@ -78,6 +78,23 @@ Open **Test suites** (`/suites`) to browse the reusable suite library.
 
 See `docs/legacy-ecom-comparison.md` for the legacy `floecommerce`/`ecomv2` source comparison, field coverage and the four shared suite definitions.
 
+## Release plan
+
+Open **Release plan** (`/release-plan`) — listed in the **Documentation** menu below About & architecture — for the editable month timeline and task list. The page contains only **Task timeline** and **Task list**; the old hero/stats summary and Assignment board were removed. The baseline has **16 screen tasks**:
+
+- **Huy** — 7 tasks, 10 workdays: all 6 **Administration** screens — Test case library, Environments, Merchant profiles, System config, Dynamic parameters, Roles & permissions — plus research.
+- **Quan** — 5 tasks, 10 workdays: **New run, Test results, Checkout orders, Test suites** plus research. Quan has more tasks than Kamoza.
+- **Kamoza** — 4 tasks, 9 workdays: **Workflows, Wiki / user guide, About & architecture** plus research.
+
+Research is unchanged at **04–05 Jan 2027** (2 working days each). Screen-task durations are cut to **50%** of their previous totals while rounded to whole working days: Huy 16→8, Quan 16→8 and Kamoza 14→7 screen workdays. Implementation starts **06 Jan 2027** and the final task ends **15 Jan 2027**; with research kept, the totals become 10 / 10 / 9 workdays. All 16 tasks are `Fullstack`.
+
+- **Task timeline** is a month-navigable calendar matrix. Previous/next month, the month picker and **Plan month** change the visible month; columns are every calendar day of that month, with Saturday/Sunday shown in shaded, disabled columns; rows are the 3 developers, and task bars span their calendar start/end dates. The 3 developer rows show only avatar + name (no role descriptions). Bars have title + date tooltips and open the task editor; overlapping tasks stack in lanes inside the same developer row. The table width fills its parent at desktop widths and scrolls horizontally on narrower screens.
+- Implementation task titles use **`Screen: <screen>`** (for example `Screen: Environments`). Click a timeline bar or a task-list Edit button to open the full description and change title, function, owner, start/end date, status or description. Developer names are inline-editable in the Task timeline row headers.
+- **Task list** below has developer, function, task, scope, start/end date, workdays (weekends excluded), status and row actions. Use **Add task**, **Edit** or **Delete** (with confirmation); **Reset baseline** restores the seeded plan.
+- Changing dates, owners or names immediately updates the matrix bars, lane layout, workdays and task list. Edits persist per browser in `localStorage` under `flocash-demo.release-plan.v5`.
+
+The screen uses the existing shadcn `Card`, `Badge`, `Input`, `Select`, `Dialog` and `Table` primitives with TanStack Query over a feature API/hook/mock store; no new package or third-party board dependency was added.
+
 ## Workflow snapshots
 
 - **Workflows** (`/workflows`) has four canonical action-only graphs: one Ecom V1 hosted checkout flow (5 actions) and three Ecom V2 option flows (`NONE` 4, `H2H` 4, `3DS` 5 actions). Ecom V1 does not have option variants; low-level start/validation/evaluate/evidence blocks were removed from the built-in graphs.
@@ -139,6 +156,7 @@ The feature is isolated under `src/features/checkout-orders/` (route → page �
 | `/suites` | Regression suites | Suite library and per-suite outcomes |
 | `/runs` | Test results | Result history, filters by case/service/env/classification; full detail page at `/runs/<runId>` with workflow snapshot, assertions and evidence |
 | `/checkouts` | Checkout orders | Unified Ecom V1 hosted and Ecom V2 NONE/H2H/3DS order list; service-aware columns, search/filters, detail dialog and run link |
+| `/release-plan` | Release plan | Documentation → Release plan: only Task timeline (month-navigable calendar matrix with disabled weekend columns) and editable/add/delete Task list for 16 `Screen: ...` tasks |
 | `/runtime` | Runtime blueprint | OAuth2, LocMemCache, Django-Q2 ORM, adapters |
 | `/access` | Access & OAuth2 | Users, OAuth2 clients, access requests, audit, session policy |
 | `/admin/environments` | Environments | Environment registry, services, risk, status |

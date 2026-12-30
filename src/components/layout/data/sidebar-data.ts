@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Bot,
+  CalendarRange,
   FileText,
   Globe,
   History,
@@ -50,6 +51,7 @@ export const sidebarData: SidebarData = {
       items: [
         { title: 'Wiki / user guide', url: '/wiki', icon: BookOpen },
         { title: 'About & architecture', url: '/about', icon: Info },
+        { title: 'Release plan', url: '/release-plan', icon: CalendarRange },
       ],
     },
     {

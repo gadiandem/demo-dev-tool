@@ -138,6 +138,7 @@ const featureGroups = [
     items: [
       ['Wiki / user guide', '/wiki', 'Role-based usage guide, run flow, and FAQ.'],
       ['About & architecture', '/about', 'As-built/target architecture, feature map, SDLC, and limits.'],
+      ['Release plan', '/release-plan', 'Documentation → Release plan: only a month-navigable calendar Task timeline (weekend columns shown but disabled) and a CRUD Task list for 16 fullstack screen tasks titled Screen: <screen> — Huy (Administration screens), Quan (New run, Test results, Checkout orders, Test suites) and Kamoza (Workflows, Wiki / user guide, About & architecture).'],
       ['AI assistant', '/assistant', 'Phase 5 placeholder, flag off. No real AI assistant yet.'],
     ],
   },
@@ -161,7 +162,11 @@ const faqs = [
   ],
   [
     'I added data, but it disappeared after reload?',
-    'Most demo data is in-memory; reloading resets the mock repository. Profile image overrides and private suite templates are stored in localStorage and survive reload. There is no backend or real database yet.',
+    'Most demo data is in-memory; reloading resets the mock repository. Profile image overrides, private suite templates and Release plan edits are stored in localStorage and survive reload. Use Reset baseline on Release plan to restore its seed data. There is no backend or real database yet.',
+  ],
+  [
+    'How do I change the release plan?',
+    'Open Release plan (/release-plan) under Documentation. It contains only Task timeline and Task list. Task timeline is a month-navigable calendar matrix: use Previous month, Next month, the month picker or Plan month; headers are every day of that month, Saturday/Sunday columns stay visible but are disabled, rows are Huy, Quan and Kamoza, and task bars span their calendar dates. Click a bar or Edit in the Task list to open the full description and edit the task; implementation titles use Screen: <screen>. The Task list can Add task, Edit and Delete with confirmation. Developer names in the timeline row headers are inline-editable. Workdays exclude weekends and recalculate immediately. Edits persist in this browser localStorage; Reset baseline restores the seeded 16 screen tasks.',
   ],
   [
     'Why was I redirected to the sign-in page?',

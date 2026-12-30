@@ -22,6 +22,7 @@ import {
   type PlanTask,
 } from './schemas'
 import { minPlanDate } from './utils/plan-dates'
+import { timeLogWorkdays } from './utils/time-logs'
 
 const route = getRouteApi('/_authenticated/release-plan')
 
@@ -101,6 +102,7 @@ export function ReleasePlanPage() {
         endDate: implementationStart,
         status: 'planned',
         developerId: plan.developers[0]?.id ?? 'huy',
+        timeLogs: {},
       },
     })
   }
@@ -158,6 +160,35 @@ export function ReleasePlanPage() {
     }
   }
 
+  const handleLogTime = async (
+    task: PlanTask,
+    day: string,
+    hours: number
+  ) => {
+    const currentTask = plan.tasks.find((item) => item.id === task.id)
+    if (!currentTask) throw new Error('That release task no longer exists.')
+    if (!timeLogWorkdays(currentTask).includes(day)) {
+      throw new Error('Choose a planned working day for this task.')
+    }
+    if (!Number.isFinite(hours) || hours < 0 || hours > 8) {
+      throw new Error('Enter a number from 0 to 8 hours.')
+    }
+    const nextTimeLogs = { ...currentTask.timeLogs }
+    if (hours === 0) delete nextTimeLogs[day]
+    else nextTimeLogs[day] = hours
+    try {
+      await updateTask.mutateAsync({
+        task: { ...currentTask, timeLogs: nextTimeLogs },
+        baseRevision: revision,
+      })
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error ? cause.message : 'Unable to save time log.'
+      )
+      throw cause
+    }
+  }
+
   const handleReset = () => {
     resetPlan.mutate(undefined, {
       onSuccess: () => {
@@ -197,6 +228,7 @@ export function ReleasePlanPage() {
         tasks={plan.tasks}
         onEditTask={openEditTask}
         onRenameDeveloper={handleRenameDeveloper}
+        onLogTime={handleLogTime}
       />
 
       <section aria-labelledby='task-summary-title' className='space-y-4'>
@@ -209,7 +241,7 @@ export function ReleasePlanPage() {
               Task list
             </h2>
             <p className='mt-1 text-sm text-muted-foreground'>
-              Developer, function, start/end date, workdays and status for
+              Developer, story, start/end date, workdays and status for
               every task. Add, edit or delete tasks here.
             </p>
             <div className='mt-2 flex flex-wrap items-center gap-2'>
@@ -227,7 +259,7 @@ export function ReleasePlanPage() {
                     every 5 seconds.
                   </>
                 ) : (
-                  'Shared Redis is not configured here; edits stay in this browser localStorage.'
+                  'Remote shared plan is off or unavailable; edits stay in this browser localStorage.'
                 )}
               </span>
             </div>

@@ -109,3 +109,15 @@
   border: 1px solid #183b53;
   color: #d6ebe8;
 }
+
+input[type='number'].no-spin {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type='number'].no-spin::-webkit-inner-spin-button,
+input[type='number'].no-spin::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}

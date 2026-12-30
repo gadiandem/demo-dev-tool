@@ -9,11 +9,18 @@ import {
   type ReleasePlan,
 } from '../schemas'
 
-export const RELEASE_PLAN_STORAGE_KEY = 'flocash-demo.release-plan.v5'
+export const RELEASE_PLAN_STORAGE_KEY = 'flocash-demo.release-plan.v6'
 
 const RELEASE_PLAN_API_URL = (
   import.meta.env.VITE_RELEASE_PLAN_API_URL || '/api/release-plan'
 ).replace(/\/$/, '')
+
+const REMOTE_PLAN_ENABLED =
+  import.meta.env.VITE_RELEASE_PLAN_REMOTE_ENABLED === 'true'
+const SHARED_REQUEST_TIMEOUT_MS = 5000
+const REMOTE_FAILURE_STORAGE_KEY =
+  'flocash-demo.release-plan.remote-failure'
+const REMOTE_FAILURE_RETRY_MS = 5 * 60 * 1000
 
 export type ReleasePlanSource = 'shared' | 'local'
 
@@ -37,7 +44,37 @@ export class ReleasePlanConflictError extends Error {
   }
 }
 
-let sharedStorageUnavailable = false
+function hasRecentRemoteFailure() {
+  try {
+    const raw = window.sessionStorage.getItem(REMOTE_FAILURE_STORAGE_KEY)
+    if (!raw) return false
+    const failedAt = Number(raw)
+    if (
+      !Number.isFinite(failedAt) ||
+      Date.now() - failedAt > REMOTE_FAILURE_RETRY_MS
+    ) {
+      window.sessionStorage.removeItem(REMOTE_FAILURE_STORAGE_KEY)
+      return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+let remotePlanCallsDisabled = !REMOTE_PLAN_ENABLED || hasRecentRemoteFailure()
+
+function disableRemotePlanCalls() {
+  remotePlanCallsDisabled = true
+  try {
+    window.sessionStorage.setItem(
+      REMOTE_FAILURE_STORAGE_KEY,
+      String(Date.now())
+    )
+  } catch {
+    // The in-memory circuit breaker still protects this page.
+  }
+}
 
 function firstIssue(error: z.ZodError) {
   return error.issues[0]?.message ?? 'Check the plan fields and try again.'
@@ -137,13 +174,9 @@ async function getSharedReleasePlan(
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(SHARED_REQUEST_TIMEOUT_MS),
     })
   } catch {
-    if (import.meta.env.DEV) {
-      sharedStorageUnavailable = true
-      return readLocalDocument(planId)
-    }
     throw new Error(
       'Unable to reach the shared release-plan API. Check your connection and try again.'
     )
@@ -155,24 +188,13 @@ async function getSharedReleasePlan(
     ? await response.json().catch(() => null)
     : null
 
-  if (
-    response.status === 503 &&
-    payload &&
-    typeof payload === 'object' &&
-    'code' in payload &&
-    payload.code === 'SHARED_RELEASE_PLAN_NOT_CONFIGURED'
-  ) {
-    sharedStorageUnavailable = true
-    return readLocalDocument(planId)
-  }
-  if (import.meta.env.DEV && (response.status === 404 || !isJson)) {
-    sharedStorageUnavailable = true
-    return readLocalDocument(planId)
-  }
   if (!response.ok) {
     throw new Error(
       apiMessage(payload, 'Unable to load the shared release plan.')
     )
+  }
+  if (!isJson) {
+    throw new Error('The shared release-plan API returned a non-JSON response.')
   }
   return parseSharedDocument(payload)
 }
@@ -180,8 +202,15 @@ async function getSharedReleasePlan(
 export async function getReleasePlan(
   planId = DEFAULT_RELEASE_PLAN_ID
 ): Promise<ReleasePlanDocument> {
-  if (sharedStorageUnavailable) return readLocalDocument(planId)
-  return getSharedReleasePlan(planId)
+  if (remotePlanCallsDisabled) return readLocalDocument(planId)
+  try {
+    return await getSharedReleasePlan(planId)
+  } catch {
+    // Temporary circuit breaker: one failed remote attempt switches this
+    // browser session to the local plan instead of blocking the task list.
+    disableRemotePlanCalls()
+    return readLocalDocument(planId)
+  }
 }
 
 async function saveSharedReleasePlan(
@@ -196,7 +225,7 @@ async function saveSharedReleasePlan(
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ plan, baseRevision }),
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(SHARED_REQUEST_TIMEOUT_MS),
     })
   } catch {
     throw new Error(

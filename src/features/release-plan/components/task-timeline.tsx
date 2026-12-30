@@ -17,8 +17,10 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MonthPicker } from '@/components/month-picker'
 import { cn } from '@/lib/utils'
 import { developerStyles } from '../data/developer-styles'
 import type { PlanDeveloper, PlanTask } from '../schemas'
@@ -27,28 +29,61 @@ import {
   maxPlanDate,
   minPlanDate,
 } from '../utils/plan-dates'
+import { TimeLogInput } from './time-log-input'
 
 const DEVELOPER_COLUMN_WIDTH = 180
-const MIN_DAY_COLUMN_WIDTH = 30
-const LANE_HEIGHT = 36
-const BAR_HEIGHT = 29
+const DAY_COLUMN_WIDTH = 78
+const HOURS_DAY_COLUMN_WIDTH = 52
+const TITLE_CHAR_WIDTH = 5.4
+const TITLE_LINE_HEIGHT = 11
+const TITLE_MAX_LINES = 5
+const BAR_MIN_HEIGHT = 29
 
 type PlacedTask = {
   task: PlanTask
   startIndex: number
   span: number
   lane: number
+  top: number
+  height: number
+}
+
+function estimateTaskTitleLines(title: string, width: number) {
+  const charsPerLine = Math.max(4, Math.floor(width / TITLE_CHAR_WIDTH))
+  let lines = 1
+  let current = 0
+  for (const word of title.split(/\s+/)) {
+    if (current === 0) {
+      current = word.length
+      while (current > charsPerLine) {
+        lines += 1
+        current -= charsPerLine
+      }
+    } else if (current + 1 + word.length <= charsPerLine) {
+      current += 1 + word.length
+    } else {
+      lines += 1
+      current = word.length
+      while (current > charsPerLine) {
+        lines += 1
+        current -= charsPerLine
+      }
+    }
+  }
+  return lines
 }
 
 function placeTasks(
   tasks: PlanTask[],
   days: string[],
-  developerId: PlanDeveloper['id']
+  developerId: PlanDeveloper['id'],
+  dayColumnWidth: number
 ) {
   const firstDay = days[0]
   const lastDay = days[days.length - 1]
   const laneEnds: number[] = []
-  const placed: PlacedTask[] = []
+  const laneHeights: number[] = []
+  const placed: Omit<PlacedTask, 'top'>[] = []
   const eligible = tasks
     .filter((task) => task.developerId === developerId)
     .sort(
@@ -73,17 +108,42 @@ function placeTasks(
     } else {
       laneEnds[lane] = endIndex
     }
+    const span = endIndex - startIndex + 1
+    const textWidth = Math.max(16, span * dayColumnWidth - 12)
+    const lines = Math.min(
+      TITLE_MAX_LINES,
+      estimateTaskTitleLines(task.title, textWidth)
+    )
+    const height = Math.max(
+      BAR_MIN_HEIGHT,
+      lines * TITLE_LINE_HEIGHT + 13
+    )
+    laneHeights[lane] = Math.max(laneHeights[lane] ?? 0, height)
     placed.push({
       task,
       startIndex,
-      span: endIndex - startIndex + 1,
+      span,
       lane,
+      height,
     })
   }
 
+  let top = 5
+  let rowHeight = 46
+  const laneTops = laneHeights.map((height) => {
+    const laneTop = top
+    top += height + 4
+    rowHeight = Math.max(rowHeight, laneTop + height + 5)
+    return laneTop
+  })
+
   return {
-    placed,
+    placed: placed.map((item) => ({
+      ...item,
+      top: laneTops[item.lane],
+    })),
     laneCount: Math.max(1, laneEnds.length),
+    rowHeight,
   }
 }
 
@@ -175,6 +235,7 @@ export function TaskTimeline({
   tasks,
   onEditTask,
   onRenameDeveloper,
+  onLogTime,
 }: {
   developers: PlanDeveloper[]
   tasks: PlanTask[]
@@ -183,6 +244,11 @@ export function TaskTimeline({
     developerId: PlanDeveloper['id'],
     name: string
   ) => Promise<boolean>
+  onLogTime: (
+    task: PlanTask,
+    day: string,
+    hours: number
+  ) => Promise<void>
 }) {
   const planStart = minPlanDate(tasks.map((task) => task.startDate))
   const planEnd = maxPlanDate(tasks.map((task) => task.endDate))
@@ -191,6 +257,7 @@ export function TaskTimeline({
     if (tasks.length > 0 && monthHasTasks(tasks, todayMonth)) return todayMonth
     return planStart?.slice(0, 7) ?? todayMonth
   })
+  const [showDailyHours, setShowDailyHours] = React.useState(false)
 
   if (!planStart || !planEnd || tasks.length === 0) {
     return (
@@ -229,10 +296,11 @@ export function TaskTimeline({
   const nextMonth = format(addMonths(monthDate, 1), 'yyyy-MM')
   const planMonth = planStart.slice(0, 7)
   const hasTasksThisMonth = monthHasTasks(tasks, monthKey)
-  const tableWidth = Math.max(
-    0,
-    DEVELOPER_COLUMN_WIDTH + days.length * MIN_DAY_COLUMN_WIDTH
-  )
+  const dayColumnWidth = showDailyHours
+    ? HOURS_DAY_COLUMN_WIDTH
+    : DAY_COLUMN_WIDTH
+  const tableWidth =
+    DEVELOPER_COLUMN_WIDTH + days.length * dayColumnWidth
 
   return (
     <section aria-labelledby='task-timeline-title' className='space-y-4'>
@@ -284,14 +352,10 @@ export function TaskTimeline({
               <Label htmlFor='timeline-month' className='text-[10px]'>
                 Timeline month
               </Label>
-              <Input
+              <MonthPicker
                 id='timeline-month'
-                type='month'
                 value={monthKey}
-                onChange={(event) =>
-                  event.target.value && setMonthKey(event.target.value)
-                }
-                className='h-8 w-[150px] text-xs'
+                onChange={setMonthKey}
               />
             </div>
             <Button
@@ -315,7 +379,28 @@ export function TaskTimeline({
           </div>
         </div>
 
-        <div className='overflow-x-auto'>
+        <div className='flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-3 py-2 text-xs'>
+          <label
+            htmlFor='timeline-show-hours'
+            className='flex cursor-pointer items-center gap-2 font-medium text-slate-700'
+          >
+            <Checkbox
+              id='timeline-show-hours'
+              checked={showDailyHours}
+              onCheckedChange={(checked) =>
+                setShowDailyHours(checked === true)
+              }
+            />
+            Show daily hours
+          </label>
+          <span className='text-[11px] text-muted-foreground'>
+            {showDailyHours
+              ? 'Task bars are hidden while hours are shown. Enter hours in each developer/day cell; 8h = 1 full workday.'
+              : 'Task titles wrap inside their bars. Only labels that exceed five lines are shortened with an ellipsis.'}
+          </span>
+        </div>
+
+        <div data-slot='timeline-scroll' className='overflow-x-auto'>
           <table
             aria-label='Task timeline by developer and calendar day'
             className='w-full table-fixed border-separate border-spacing-0 text-left'
@@ -382,12 +467,19 @@ export function TaskTimeline({
             <tbody>
               {developers.map((developer) => {
                 const tone = developerStyles[developer.id]
-                const { placed, laneCount } = placeTasks(
+                const {
+                  placed,
+                  laneCount,
+                  rowHeight: barRowHeight,
+                } = placeTasks(
                   tasks,
                   days,
-                  developer.id
+                  developer.id,
+                  dayColumnWidth
                 )
-                const rowHeight = Math.max(46, laneCount * LANE_HEIGHT + 10)
+                const rowHeight = showDailyHours
+                  ? Math.max(46, laneCount * 32 + 10)
+                  : barRowHeight
                 return (
                   <tr key={developer.id}>
                     <DeveloperRowLabel
@@ -395,6 +487,52 @@ export function TaskTimeline({
                       developer={developer}
                       onRenameDeveloper={onRenameDeveloper}
                     />
+                    {showDailyHours ? (
+                      days.map((day) => {
+                        const weekend = isWeekend(parseISO(day))
+                        const dayTasks = weekend
+                          ? []
+                          : tasks
+                              .filter(
+                                (task) =>
+                                  task.developerId === developer.id &&
+                                  task.startDate <= day &&
+                                  task.endDate >= day
+                              )
+                              .sort(
+                                (a, b) =>
+                                  a.startDate.localeCompare(b.startDate) ||
+                                  a.endDate.localeCompare(b.endDate) ||
+                                  a.title.localeCompare(b.title)
+                              )
+                        return (
+                          <td
+                            key={day}
+                            className={cn(
+                              'border-b border-l border-slate-100 p-1 align-top',
+                              weekend && 'bg-slate-100/80',
+                              !weekend &&
+                                dayTasks.length === 0 &&
+                                'bg-slate-50/40'
+                            )}
+                          >
+                            {dayTasks.length > 0 ? (
+                              <div className='flex flex-col gap-1'>
+                                {dayTasks.map((task) => (
+                                  <TimeLogInput
+                                    key={`${task.id}-${day}-${task.timeLogs[day] ?? 0}`}
+                                    task={task}
+                                    day={day}
+                                    value={task.timeLogs[day] ?? 0}
+                                    onLogTime={onLogTime}
+                                  />
+                                ))}
+                              </div>
+                            ) : null}
+                          </td>
+                        )
+                      })
+                    ) : (
                     <td colSpan={days.length} className='border-b p-0 align-top'>
                       <div className='relative' style={{ height: rowHeight }}>
                         {days.map((day, index) => {
@@ -415,7 +553,8 @@ export function TaskTimeline({
                             />
                           )
                         })}
-                        {placed.map(({ task, startIndex, span, lane }) => (
+                        {placed.map(
+                          ({ task, startIndex, span, top, height }) => (
                           <button
                             key={task.id}
                             type='button'
@@ -423,31 +562,38 @@ export function TaskTimeline({
                             title={`${task.title}\n${formatPlanDate(task.startDate)} – ${formatPlanDate(task.endDate)}`}
                             onClick={() => onEditTask(task)}
                             className={cn(
-                              'absolute z-[1] flex items-center overflow-hidden rounded-md border px-1.5 text-left text-[10px] font-medium leading-tight shadow-xs transition-shadow hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                              'absolute z-[1] flex flex-col justify-center overflow-hidden rounded-md border px-1 py-1 text-left text-[10px] font-medium leading-[11px] shadow-xs transition-shadow hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                               tone.badge
                             )}
                             style={{
                               left: `calc(${(startIndex / days.length) * 100}% + 2px)`,
-                              top: lane * LANE_HEIGHT + 5,
+                              top,
                               width: `calc(${(span / days.length) * 100}% - 4px)`,
-                              height: BAR_HEIGHT,
+                              height,
                             }}
                           >
-                            <span className='truncate'>{task.title}</span>
+                            <span className='line-clamp-5 w-full whitespace-normal break-words'>
+                              {task.title}
+                            </span>
                           </button>
-                        ))}
+                          )
+                        )}
                       </div>
                     </td>
+                    )}
                   </tr>
                 )
               })}
             </tbody>
           </table>
+
         </div>
 
         <div className='border-t bg-slate-50/60 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground'>
           {hasTasksThisMonth
-            ? 'Weekend columns remain visible but disabled; task bars span calendar dates while workdays exclude weekends. Overlapping tasks stack in extra lanes.'
+            ? showDailyHours
+              ? 'Task bars are hidden. Enter hours directly in each developer/day cell; weekends and non-working days are disabled and 8h equals 1 full workday.'
+              : 'Weekend columns remain visible but disabled; task titles wrap inside their date bars and are shortened only after five lines. Toggle daily hours to replace task bars with editable hour cells.'
             : `No tasks intersect ${monthLabel}. Use the month controls or Plan month to jump back to the scheduled work.`}
         </div>
       </Card>

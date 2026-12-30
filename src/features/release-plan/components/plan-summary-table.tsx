@@ -13,6 +13,11 @@ import { cn } from '@/lib/utils'
 import { developerStyles } from '../data/developer-styles'
 import type { PlanDeveloper, PlanTask } from '../schemas'
 import { countPlanWorkdays, formatPlanDate } from '../utils/plan-dates'
+import {
+  formatHours,
+  loggedHoursForTask,
+  plannedHoursForTask,
+} from '../utils/time-logs'
 import { PlanStatusBadge } from './plan-status-badge'
 
 export function PlanSummaryTable({
@@ -39,16 +44,16 @@ export function PlanSummaryTable({
 
   return (
     <div className='overflow-x-auto rounded-xl border'>
-      <Table className='min-w-[1080px] text-xs'>
+      <Table className='min-w-[1040px] text-xs'>
         <TableHeader>
           <TableRow>
             <TableHead>Developer</TableHead>
-            <TableHead>Function</TableHead>
+            <TableHead>Story</TableHead>
             <TableHead>Task</TableHead>
-            <TableHead>Scope</TableHead>
             <TableHead>Start date</TableHead>
             <TableHead>End date</TableHead>
             <TableHead className='text-center'>Workdays</TableHead>
+            <TableHead className='text-center'>Log time</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className='text-right'>Action</TableHead>
           </TableRow>
@@ -59,6 +64,8 @@ export function PlanSummaryTable({
               (item) => item.id === task.developerId
             )
             const tone = developerStyles[task.developerId]
+            const plannedHours = plannedHoursForTask(task)
+            const loggedHours = loggedHoursForTask(task)
             return (
               <TableRow key={task.id}>
                 <TableCell className='whitespace-nowrap'>
@@ -78,11 +85,6 @@ export function PlanSummaryTable({
                 <TableCell className='max-w-[310px] whitespace-normal font-medium text-slate-900'>
                   {task.title}
                 </TableCell>
-                <TableCell>
-                  <Badge variant='secondary' className='text-[10px]'>
-                    {task.scope}
-                  </Badge>
-                </TableCell>
                 <TableCell className='whitespace-nowrap'>
                   {formatPlanDate(task.startDate)}
                 </TableCell>
@@ -91,6 +93,23 @@ export function PlanSummaryTable({
                 </TableCell>
                 <TableCell className='text-center font-medium text-slate-700'>
                   {countPlanWorkdays(task.startDate, task.endDate)}
+                </TableCell>
+                <TableCell className='whitespace-nowrap text-center'>
+                  <span
+                    className={cn(
+                      'font-medium',
+                      plannedHours > 0 && loggedHours === plannedHours
+                        ? 'text-emerald-700'
+                        : 'text-slate-700'
+                    )}
+                    title='Logged hours / planned hours'
+                  >
+                    {formatHours(loggedHours)}
+                  </span>
+                  <span className='text-muted-foreground'>
+                    {' '}
+                    / {formatHours(plannedHours)}
+                  </span>
                 </TableCell>
                 <TableCell>
                   <PlanStatusBadge status={task.status} />

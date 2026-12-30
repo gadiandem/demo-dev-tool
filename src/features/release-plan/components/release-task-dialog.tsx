@@ -1,8 +1,10 @@
 import * as React from 'react'
+import { format, isValid, parseISO } from 'date-fns'
 import { Loader2, Plus, Save } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/date-picker'
 import {
   Dialog,
   DialogContent,
@@ -30,6 +32,18 @@ import {
   type PlanTaskStatus,
 } from '../schemas'
 import { countPlanWorkdays } from '../utils/plan-dates'
+import {
+  formatHours,
+  loggedHoursForTask,
+  plannedHoursForTask,
+  pruneTimeLogs,
+  timeLogWorkdays,
+} from '../utils/time-logs'
+
+function parseTaskDate(value: string) {
+  const date = parseISO(value)
+  return isValid(date) ? date : undefined
+}
 
 export function ReleaseTaskDialog({
   task,
@@ -51,6 +65,33 @@ export function ReleaseTaskDialog({
   const [error, setError] = React.useState('')
   const update = (patch: Partial<PlanTask>) =>
     setDraft((current) => ({ ...current, ...patch }))
+  const updateDates = (patch: Partial<Pick<PlanTask, 'startDate' | 'endDate'>>) =>
+    setDraft((current) => {
+      const next = { ...current, ...patch }
+      if (next.startDate > next.endDate) return next
+      return {
+        ...next,
+        timeLogs: pruneTimeLogs(
+          current.timeLogs,
+          next.startDate,
+          next.endDate
+        ),
+      }
+    })
+  const updateTimeLog = (day: string, rawValue: string) =>
+    setDraft((current) => {
+      const nextLogs = { ...current.timeLogs }
+      const hours = rawValue === '' ? 0 : Number(rawValue)
+      if (!Number.isFinite(hours) || hours <= 0) {
+        delete nextLogs[day]
+      } else {
+        nextLogs[day] = Math.min(8, Math.max(0, hours))
+      }
+      return { ...current, timeLogs: nextLogs }
+    })
+  const workdays = timeLogWorkdays(draft)
+  const plannedHours = plannedHoursForTask(draft)
+  const loggedHours = loggedHoursForTask(draft)
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -60,7 +101,7 @@ export function ReleaseTaskDialog({
       return
     }
     if (!draft.function.trim()) {
-      setError('Function is required.')
+      setError('Story is required.')
       return
     }
     if (
@@ -71,8 +112,16 @@ export function ReleaseTaskDialog({
       setError('End date must be on or after the start date.')
       return
     }
+    if (loggedHours > plannedHours) {
+      setError('Logged hours cannot exceed the planned hours for this task.')
+      return
+    }
+    const taskToSave: PlanTask = {
+      ...draft,
+      timeLogs: pruneTimeLogs(draft.timeLogs, draft.startDate, draft.endDate),
+    }
     try {
-      await onSave(draft)
+      await onSave(taskToSave)
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : 'Unable to save this task.'
@@ -87,7 +136,7 @@ export function ReleaseTaskDialog({
         if (!open && !pending) onClose()
       }}
     >
-      <DialogContent className='sm:max-w-xl'>
+      <DialogContent className='sm:max-w-xl max-h-[90vh] overflow-y-auto'>
         <DialogHeader>
           <div className='mb-2 flex flex-wrap items-center gap-2'>
             <Badge variant='outline'>
@@ -101,7 +150,7 @@ export function ReleaseTaskDialog({
           <DialogDescription>
             {isNew
               ? 'Create a new fullstack screen task. Saving adds it to the timeline and the task list.'
-              : 'Adjust the owner, function, dates or status. Saving updates the timeline and task list.'}
+              : 'Adjust the owner, story, dates or status. Saving updates the timeline and task list.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -117,7 +166,7 @@ export function ReleaseTaskDialog({
 
           <div className='grid gap-4 sm:grid-cols-2'>
             <div className='space-y-1.5'>
-              <Label htmlFor='release-task-function'>Function</Label>
+              <Label htmlFor='release-task-function'>Story</Label>
               <Input
                 id='release-task-function'
                 value={draft.function}
@@ -149,27 +198,105 @@ export function ReleaseTaskDialog({
           <div className='grid gap-4 sm:grid-cols-2'>
             <div className='space-y-1.5'>
               <Label htmlFor='release-task-start'>Start date</Label>
-              <Input
+              <DatePicker
                 id='release-task-start'
-                type='date'
-                value={draft.startDate}
-                onChange={(event) => update({ startDate: event.target.value })}
+                selected={parseTaskDate(draft.startDate)}
+                defaultMonth={parseTaskDate(draft.startDate)}
+                onSelect={(date) => {
+                  if (date) {
+                    updateDates({ startDate: format(date, 'yyyy-MM-dd') })
+                  }
+                }}
+                placeholder='Pick a start date'
+                className='w-full'
               />
             </div>
             <div className='space-y-1.5'>
               <Label htmlFor='release-task-end'>End date</Label>
-              <Input
+              <DatePicker
                 id='release-task-end'
-                type='date'
-                value={draft.endDate}
-                onChange={(event) => update({ endDate: event.target.value })}
+                selected={parseTaskDate(draft.endDate)}
+                defaultMonth={parseTaskDate(draft.endDate)}
+                onSelect={(date) => {
+                  if (date) updateDates({ endDate: format(date, 'yyyy-MM-dd') })
+                }}
+                placeholder='Pick an end date'
+                className='w-full'
               />
             </div>
           </div>
           <p className='text-[11px] text-muted-foreground'>
             {countPlanWorkdays(draft.startDate, draft.endDate)} working days
-            selected · weekends are excluded. Dates use the plan calendar.
+            selected · weekends are excluded. Start and end are the planned
+            task dates.
           </p>
+
+          <div className='space-y-2 rounded-lg border bg-muted/20 p-3'>
+            <div className='flex flex-wrap items-start justify-between gap-2'>
+              <div>
+                <span
+                  id='release-task-time-log'
+                  className='text-sm font-medium leading-none'
+                >
+                  Time log
+                </span>
+                <p className='mt-1 text-[11px] leading-relaxed text-muted-foreground'>
+                  Log hours on each planned working day. Maximum 8h/day and{' '}
+                  {formatHours(plannedHours)} total for this task.
+                </p>
+              </div>
+              <Badge
+                variant={
+                  plannedHours > 0 && loggedHours === plannedHours
+                    ? 'success'
+                    : 'outline'
+                }
+                title='Logged hours / planned hours'
+              >
+                {formatHours(loggedHours)} / {formatHours(plannedHours)}
+              </Badge>
+            </div>
+            {workdays.length === 0 ? (
+              <p className='text-xs text-muted-foreground'>
+                Choose valid planned dates to log time.
+              </p>
+            ) : (
+              <div
+                role='group'
+                aria-labelledby='release-task-time-log'
+                className='grid max-h-44 gap-2 overflow-y-auto pe-1 sm:grid-cols-2'
+              >
+                {workdays.map((day) => (
+                  <div
+                    key={day}
+                    className='flex items-center gap-2 rounded-md border bg-white px-2 py-1.5'
+                  >
+                    <Label
+                      htmlFor={`release-task-hours-${day}`}
+                      className='min-w-0 flex-1 text-[11px] font-normal text-slate-600'
+                    >
+                      Hours · {format(parseISO(day), 'EEE dd MMM')}
+                    </Label>
+                    <Input
+                      id={`release-task-hours-${day}`}
+                      type='number'
+                      min={0}
+                      max={8}
+                      step={0.5}
+                      inputMode='decimal'
+                      placeholder='0'
+                      value={draft.timeLogs[day] ?? ''}
+                      onChange={(event) =>
+                        updateTimeLog(day, event.target.value)
+                      }
+                      className='no-spin h-7 w-16 px-2 text-right text-xs'
+                    />
+                    <span className='text-[10px] text-muted-foreground'>h</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className='space-y-1.5'>
             <Label htmlFor='release-task-status'>Status</Label>

@@ -1,4 +1,4 @@
-import { isValid, parseISO } from 'date-fns'
+import { isWeekend, isValid, parseISO } from 'date-fns'
 import { z } from 'zod'
 
 export const DEVELOPER_IDS = ['huy', 'quan', 'kamoza'] as const
@@ -69,8 +69,8 @@ export const planTaskSchema = z
     function: z
       .string()
       .trim()
-      .min(2, 'Function must be at least 2 characters.')
-      .max(40, 'Function must be 40 characters or fewer.'),
+      .min(2, 'Story must be at least 2 characters.')
+      .max(40, 'Story must be 40 characters or fewer.'),
     description: z
       .string()
       .trim()
@@ -80,16 +80,44 @@ export const planTaskSchema = z
     endDate: planDateSchema,
     status: z.enum(PLAN_TASK_STATUSES),
     developerId: z.enum(DEVELOPER_IDS),
+    timeLogs: z
+      .record(
+        z.string(),
+        z
+          .number()
+          .min(0, 'Logged hours cannot be negative.')
+          .max(8, 'You can log at most 8 hours per working day.')
+      )
+      .default({}),
   })
-  .refine((task) => task.startDate <= task.endDate, {
-    path: ['endDate'],
-    message: 'End date must be on or after the start date.',
+  .superRefine((task, context) => {
+    if (task.startDate > task.endDate) {
+      context.addIssue({
+        code: 'custom',
+        path: ['endDate'],
+        message: 'End date must be on or after the start date.',
+      })
+    }
+    for (const [date, hours] of Object.entries(task.timeLogs)) {
+      if (
+        !isValid(parseISO(date)) ||
+        isWeekend(parseISO(date)) ||
+        date < task.startDate ||
+        date > task.endDate
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['timeLogs', date],
+          message: `${hours}h is not on a working day inside the task dates.`,
+        })
+      }
+    }
   })
 export type PlanTask = z.infer<typeof planTaskSchema>
 
 export const releasePlanSchema = z
   .object({
-    version: z.literal(5),
+    version: z.literal(6),
     developers: z.array(developerSchema).length(3),
     tasks: z.array(planTaskSchema),
   })

@@ -5,7 +5,7 @@ import type { ReleasePlan } from '../schemas'
  * research days (04–05 Jan 2027); fullstack implementation starts 06 Jan 2027.
  */
 export const seedReleasePlan: ReleasePlan = {
-  version: 5,
+  version: 6,
   developers: [
     {
       id: 'huy',
@@ -35,6 +35,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-05',
       status: 'planned',
       developerId: 'huy',
+      timeLogs: {},
     },
     {
       id: 'plan-huy-test-case-library',
@@ -47,6 +48,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-07',
       status: 'planned',
       developerId: 'huy',
+      timeLogs: {},
     },
     {
       id: 'plan-huy-environments',
@@ -59,6 +61,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-08',
       status: 'planned',
       developerId: 'huy',
+      timeLogs: {},
     },
     {
       id: 'plan-huy-merchant-profiles',
@@ -71,6 +74,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-11',
       status: 'planned',
       developerId: 'huy',
+      timeLogs: {},
     },
     {
       id: 'plan-huy-system-config',
@@ -83,6 +87,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-13',
       status: 'planned',
       developerId: 'huy',
+      timeLogs: {},
     },
     {
       id: 'plan-huy-dynamic-parameters',
@@ -95,6 +100,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-14',
       status: 'planned',
       developerId: 'huy',
+      timeLogs: {},
     },
     {
       id: 'plan-huy-roles-permissions',
@@ -107,6 +113,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-15',
       status: 'planned',
       developerId: 'huy',
+      timeLogs: {},
     },
     {
       id: 'plan-quan-research',
@@ -119,6 +126,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-05',
       status: 'planned',
       developerId: 'quan',
+      timeLogs: {},
     },
     {
       id: 'plan-quan-new-run',
@@ -131,6 +139,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-07',
       status: 'planned',
       developerId: 'quan',
+      timeLogs: {},
     },
     {
       id: 'plan-quan-test-results',
@@ -143,6 +152,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-11',
       status: 'planned',
       developerId: 'quan',
+      timeLogs: {},
     },
     {
       id: 'plan-quan-checkout-orders',
@@ -155,6 +165,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-13',
       status: 'planned',
       developerId: 'quan',
+      timeLogs: {},
     },
     {
       id: 'plan-quan-test-suites',
@@ -167,6 +178,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-15',
       status: 'planned',
       developerId: 'quan',
+      timeLogs: {},
     },
     {
       id: 'plan-kamoza-research',
@@ -179,6 +191,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-05',
       status: 'planned',
       developerId: 'kamoza',
+      timeLogs: {},
     },
     {
       id: 'plan-kamoza-workflows',
@@ -191,6 +204,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-08',
       status: 'planned',
       developerId: 'kamoza',
+      timeLogs: {},
     },
     {
       id: 'plan-kamoza-wiki',
@@ -203,6 +217,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-12',
       status: 'planned',
       developerId: 'kamoza',
+      timeLogs: {},
     },
     {
       id: 'plan-kamoza-about',
@@ -215,6 +230,7 @@ export const seedReleasePlan: ReleasePlan = {
       endDate: '2027-01-14',
       status: 'planned',
       developerId: 'kamoza',
+      timeLogs: {},
     },
   ],
 }

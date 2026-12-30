@@ -1,63 +1,146 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import {
   createReleasePlanTask,
   deleteReleasePlanTask,
   getReleasePlan,
-  getReleasePlanSnapshot,
+  ReleasePlanConflictError,
   renameReleasePlanDeveloper,
   resetReleasePlan,
   updateReleasePlanTask,
+  type ReleasePlanDocument,
 } from '../api/release-plan.api'
-import type { PlanTask } from '../schemas'
+import type { DeveloperId, PlanTask } from '../schemas'
 
-export const releasePlanQueryKey = ['release-plan'] as const
+export function releasePlanQueryKey(planId: string) {
+  return ['release-plan', planId] as const
+}
 
-export function useReleasePlan() {
+function getCurrentDocument(
+  queryClient: QueryClient,
+  planId: string
+): ReleasePlanDocument {
+  const current = queryClient.getQueryData<ReleasePlanDocument>(
+    releasePlanQueryKey(planId)
+  )
+  if (!current) throw new Error('The release plan is not loaded yet.')
+  return current
+}
+
+function showLatestConflict(
+  queryClient: QueryClient,
+  planId: string,
+  error: Error
+) {
+  if (error instanceof ReleasePlanConflictError) {
+    queryClient.setQueryData(
+      releasePlanQueryKey(planId),
+      error.latest
+    )
+  }
+}
+
+export function useReleasePlan(planId: string) {
   return useQuery({
-    queryKey: releasePlanQueryKey,
-    queryFn: getReleasePlan,
-    initialData: getReleasePlanSnapshot,
+    queryKey: releasePlanQueryKey(planId),
+    queryFn: () => getReleasePlan(planId),
     staleTime: 0,
+    refetchInterval: (query) =>
+      query.state.data?.source === 'shared' ? 5000 : false,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   })
 }
 
-export function useUpdateReleasePlanTask() {
+export function useUpdateReleasePlanTask(planId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: updateReleasePlanTask,
-    onSuccess: (plan) => queryClient.setQueryData(releasePlanQueryKey, plan),
+    mutationFn: ({
+      task,
+      baseRevision,
+    }: {
+      task: PlanTask
+      baseRevision: number
+    }) =>
+      updateReleasePlanTask(
+        planId,
+        task,
+        getCurrentDocument(queryClient, planId),
+        baseRevision
+      ),
+    onSuccess: (document) =>
+      queryClient.setQueryData(releasePlanQueryKey(planId), document),
+    onError: (error) => showLatestConflict(queryClient, planId, error),
   })
 }
 
-export function useCreateReleasePlanTask() {
+export function useCreateReleasePlanTask(planId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: createReleasePlanTask,
-    onSuccess: (plan) => queryClient.setQueryData(releasePlanQueryKey, plan),
+    mutationFn: ({
+      task,
+      baseRevision,
+    }: {
+      task: PlanTask
+      baseRevision: number
+    }) =>
+      createReleasePlanTask(
+        planId,
+        task,
+        getCurrentDocument(queryClient, planId),
+        baseRevision
+      ),
+    onSuccess: (document) =>
+      queryClient.setQueryData(releasePlanQueryKey(planId), document),
+    onError: (error) => showLatestConflict(queryClient, planId, error),
   })
 }
 
-export function useDeleteReleasePlanTask() {
+export function useDeleteReleasePlanTask(planId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: deleteReleasePlanTask,
-    onSuccess: (plan) => queryClient.setQueryData(releasePlanQueryKey, plan),
+    mutationFn: (id: string) =>
+      deleteReleasePlanTask(
+        planId,
+        id,
+        getCurrentDocument(queryClient, planId)
+      ),
+    onSuccess: (document) =>
+      queryClient.setQueryData(releasePlanQueryKey(planId), document),
+    onError: (error) => showLatestConflict(queryClient, planId, error),
   })
 }
 
-export function useRenameReleaseDeveloper() {
+export function useRenameReleaseDeveloper(planId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: renameReleasePlanDeveloper,
-    onSuccess: (plan) => queryClient.setQueryData(releasePlanQueryKey, plan),
+    mutationFn: (input: { developerId: DeveloperId; name: string }) =>
+      renameReleasePlanDeveloper(
+        planId,
+        input,
+        getCurrentDocument(queryClient, planId)
+      ),
+    onSuccess: (document) =>
+      queryClient.setQueryData(releasePlanQueryKey(planId), document),
+    onError: (error) => showLatestConflict(queryClient, planId, error),
   })
 }
 
-export function useResetReleasePlan() {
+export function useResetReleasePlan(planId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: resetReleasePlan,
-    onSuccess: (plan) => queryClient.setQueryData(releasePlanQueryKey, plan),
+    mutationFn: () =>
+      resetReleasePlan(
+        planId,
+        getCurrentDocument(queryClient, planId)
+      ),
+    onSuccess: (document) =>
+      queryClient.setQueryData(releasePlanQueryKey(planId), document),
+    onError: (error) => showLatestConflict(queryClient, planId, error),
   })
 }
 

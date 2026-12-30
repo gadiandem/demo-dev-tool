@@ -1,7 +1,9 @@
 import * as React from 'react'
-import { Plus, RotateCcw } from 'lucide-react'
+import { getRouteApi } from '@tanstack/react-router'
+import { Link2, Plus, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PlanSummaryTable } from './components/plan-summary-table'
 import { ReleaseTaskDialog } from './components/release-task-dialog'
@@ -14,36 +16,68 @@ import {
   useResetReleasePlan,
   useUpdateReleasePlanTask,
 } from './hooks/use-release-plan'
-import type { DeveloperId, PlanTask } from './schemas'
+import {
+  DEFAULT_RELEASE_PLAN_ID,
+  type DeveloperId,
+  type PlanTask,
+} from './schemas'
 import { minPlanDate } from './utils/plan-dates'
 
+const route = getRouteApi('/_authenticated/release-plan')
+
 type TaskEditor =
-  | { mode: 'edit'; task: PlanTask }
-  | { mode: 'create'; task: PlanTask }
+  | { mode: 'edit'; task: PlanTask; baseRevision: number }
+  | { mode: 'create'; task: PlanTask; baseRevision: number }
 
 export function ReleasePlanPage() {
-  const planQuery = useReleasePlan()
-  const updateTask = useUpdateReleasePlanTask()
-  const createTask = useCreateReleasePlanTask()
-  const deleteTask = useDeleteReleasePlanTask()
-  const renameDeveloper = useRenameReleaseDeveloper()
-  const resetPlan = useResetReleasePlan()
+  const { plan: planIdFromSearch } = route.useSearch()
+  const planId = planIdFromSearch ?? DEFAULT_RELEASE_PLAN_ID
+  const planQuery = useReleasePlan(planId)
+  const updateTask = useUpdateReleasePlanTask(planId)
+  const createTask = useCreateReleasePlanTask(planId)
+  const deleteTask = useDeleteReleasePlanTask(planId)
+  const renameDeveloper = useRenameReleaseDeveloper(planId)
+  const resetPlan = useResetReleasePlan(planId)
   const [taskEditor, setTaskEditor] = React.useState<TaskEditor | null>(null)
   const [deletingTask, setDeletingTask] = React.useState<PlanTask | null>(null)
   const [resetOpen, setResetOpen] = React.useState(false)
 
-  const plan = planQuery.data
-  if (!plan) {
+  const planDocument = planQuery.data
+  if (!planDocument) {
+    if (planQuery.isError) {
+      return (
+        <div className='space-y-3'>
+          <h1 className='text-2xl font-bold tracking-tight'>Task timeline</h1>
+          <p role='alert' className='text-sm text-destructive'>
+            {planQuery.error instanceof Error
+              ? planQuery.error.message
+              : 'Unable to load the shared release plan.'}
+          </p>
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => void planQuery.refetch()}
+            disabled={planQuery.isFetching}
+          >
+            Retry
+          </Button>
+        </div>
+      )
+    }
     return (
       <div className='space-y-3'>
         <h1 className='text-2xl font-bold tracking-tight'>Task timeline</h1>
-        <p className='text-sm text-muted-foreground'>Loading the plan…</p>
+        <p className='text-sm text-muted-foreground'>
+          Loading the shared plan…
+        </p>
       </div>
     )
   }
+  const { plan, source, revision } = planDocument
+  const isShared = source === 'shared'
 
   const openEditTask = (task: PlanTask) =>
-    setTaskEditor({ mode: 'edit', task })
+    setTaskEditor({ mode: 'edit', task, baseRevision: revision })
 
   const openAddTask = () => {
     const implementationStart =
@@ -56,6 +90,7 @@ export function ReleasePlanPage() {
       '2027-01-06'
     setTaskEditor({
       mode: 'create',
+      baseRevision: revision,
       task: {
         id: `plan-task-${crypto.randomUUID()}`,
         title: '',
@@ -73,10 +108,16 @@ export function ReleasePlanPage() {
   const handleSaveTask = async (draft: PlanTask) => {
     if (!taskEditor) return
     if (taskEditor.mode === 'create') {
-      await createTask.mutateAsync(draft)
+      await createTask.mutateAsync({
+        task: draft,
+        baseRevision: taskEditor.baseRevision,
+      })
       toast.success('Release task added.')
     } else {
-      await updateTask.mutateAsync(draft)
+      await updateTask.mutateAsync({
+        task: draft,
+        baseRevision: taskEditor.baseRevision,
+      })
       toast.success('Release task updated.')
     }
     setTaskEditor(null)
@@ -135,6 +176,17 @@ export function ReleasePlanPage() {
     })
   }
 
+  const handleCopyShareLink = async () => {
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.set('plan', planId)
+      await navigator.clipboard.writeText(url.toString())
+      toast.success('Share link copied.')
+    } catch {
+      toast.error('Unable to copy the share link.')
+    }
+  }
+
   const editorPending =
     taskEditor?.mode === 'create' ? createTask.isPending : updateTask.isPending
 
@@ -158,11 +210,39 @@ export function ReleasePlanPage() {
             </h2>
             <p className='mt-1 text-sm text-muted-foreground'>
               Developer, function, start/end date, workdays and status for
-              every task. Add, edit or delete tasks here; changes save in this
-              browser.
+              every task. Add, edit or delete tasks here.
             </p>
+            <div className='mt-2 flex flex-wrap items-center gap-2'>
+              <Badge variant={isShared ? 'success' : 'warning'}>
+                {isShared ? 'Shared autosave' : 'Local only'}
+              </Badge>
+              <span className='text-[11px] text-muted-foreground'>
+                {isShared ? (
+                  <>
+                    Plan{' '}
+                    <code className='rounded bg-muted px-1 py-0.5 text-[10px]'>
+                      {planId}
+                    </code>{' '}
+                    saves to Upstash Redis and refreshes in other browsers
+                    every 5 seconds.
+                  </>
+                ) : (
+                  'Shared Redis is not configured here; edits stay in this browser localStorage.'
+                )}
+              </span>
+            </div>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
+            {isShared ? (
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => void handleCopyShareLink()}
+              >
+                <Link2 className='size-4' />
+                Copy share link
+              </Button>
+            ) : null}
             <Button type='button' onClick={openAddTask}>
               <Plus className='size-4' />
               Add task
@@ -219,7 +299,11 @@ export function ReleasePlanPage() {
         open={resetOpen}
         onOpenChange={setResetOpen}
         title='Reset release plan?'
-        desc='This restores the baseline developer names, dates, statuses and screen packages. Your current edits in this browser will be replaced.'
+        desc={
+          isShared
+            ? 'This restores the baseline for the shared plan. Everyone viewing this link will see the baseline after refresh. Current edits will be replaced.'
+            : 'This restores the baseline for this browser. Current edits will be replaced.'
+        }
         confirmText='Reset plan'
         destructive
         isLoading={resetPlan.isPending}

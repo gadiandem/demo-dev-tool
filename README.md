@@ -24,7 +24,7 @@ Demo account (mock login):
 
 You can also create a local QA User account from **Sign Up** on the login card. It uses the basic name, email, password and confirm-password fields, signs in automatically, and is stored in this browser tab.
 
-> The demo does not call FloCash APIs, a backend OAuth2 token endpoint, Playwright or any hosted checkout page. Auth, runs and API data are simulated in the browser.
+> The demo does not call FloCash APIs, a backend OAuth2 token endpoint, Playwright or any hosted checkout page. Auth, runs and most data are simulated in the browser. Release plan is the sole shared persistence slice: when configured it uses a Vercel Function backed by Upstash Redis; otherwise it falls back to this browser.
 
 The authenticated header is sticky: it hides while scrolling down and slides back on upward scroll, so the sidebar toggle, search, theme and profile controls remain reachable without returning to the top.
 
@@ -41,6 +41,20 @@ Add these **GitHub repository secrets** (Settings → Secrets and variables → 
 Optional repository variable: `VITE_APP_ENVIRONMENT`. The workflow defaults it to `PRODUCTION` when the variable is not set. Values are written into Vite at build time. `.vercel/` is local-only and ignored by git.
 
 Setup steps: create or import the project in Vercel, run `npx vercel link` once in this folder, copy the two IDs above into GitHub secrets, then push to `main` (or run the workflow manually). If Vercel's Git integration is also connected, disable its automatic deployments to avoid deploying twice.
+
+### Shared Release plan: Vercel Function + Upstash Redis
+
+The only shared mutable data in the demo is the Release plan. It uses `api/release-plan.ts` (Vercel Function, `GET`/`PUT`) and `server/release-plan-store.ts` (Upstash Redis REST via `@upstash/redis`).
+
+1. In the Vercel project, add an **Upstash for Redis** (or legacy **Vercel KV**) integration for the Production environment.
+2. Confirm the project has either `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` or the legacy `KV_REST_API_URL` + `KV_REST_API_TOKEN` variables. These are server-side values — never prefix them with `VITE_`.
+3. Redeploy so the Function can read the new environment variables.
+
+- The function stores the full plan under `flocash-demo:release-plan:v5:<planId>:plan` and an integer revision under `flocash-demo:release-plan:v5:<planId>:revision` using an atomic Lua compare-and-set. A stale `baseRevision` returns `409` with the latest plan instead of overwriting someone else's change.
+- `/release-plan` uses plan id `main`. Use `/release-plan?plan=<id>` for another shared plan (allowed id characters: letters, digits, `_`, `-`). **Copy share link** in the Task list header copies the canonical `?plan=main` link. Anyone who can sign in and has the link sees the same plan.
+- A viewer's open page polls the Function every 5 seconds and refreshes on window focus, so edits made by another user appear without reload. A save still applies optimistic concurrency using the revision captured when the edit dialog opened.
+- The share link is not per-user authorization: the demo login is client-side and any signed-in visitor with the link can edit that plan. Use the unguessable plan id as a capability for demos; do not put sensitive data in it.
+- Without the Redis environment variables (and in plain local `npm run dev`), the Release plan falls back to the previous browser-local `localStorage` key `flocash-demo.release-plan.v5` and shows a **Local only** badge. To exercise the Function locally, set `VITE_RELEASE_PLAN_API_URL` to a local `/api/release-plan` server (for example `vercel dev`) and provide the Redis env vars there.
 
 ## Brand assets and environment
 
@@ -91,7 +105,7 @@ Research is unchanged at **04–05 Jan 2027** (2 working days each). Screen-task
 - **Task timeline** is a month-navigable calendar matrix. Previous/next month, the month picker and **Plan month** change the visible month; columns are every calendar day of that month, with Saturday/Sunday shown in shaded, disabled columns; rows are the 3 developers, and task bars span their calendar start/end dates. The 3 developer rows show only avatar + name (no role descriptions). Bars have title + date tooltips and open the task editor; overlapping tasks stack in lanes inside the same developer row. The table width fills its parent at desktop widths and scrolls horizontally on narrower screens.
 - Implementation task titles use **`Screen: <screen>`** (for example `Screen: Environments`). Click a timeline bar or a task-list Edit button to open the full description and change title, function, owner, start/end date, status or description. Developer names are inline-editable in the Task timeline row headers.
 - **Task list** below has developer, function, task, scope, start/end date, workdays (weekends excluded), status and row actions. Use **Add task**, **Edit** or **Delete** (with confirmation); **Reset baseline** restores the seeded plan.
-- Changing dates, owners or names immediately updates the matrix bars, lane layout, workdays and task list. Edits persist per browser in `localStorage` under `flocash-demo.release-plan.v5`.
+- Changing dates, owners or names immediately updates the matrix bars, lane layout, workdays and task list. With Upstash configured, saves go through the shared `/api/release-plan` Function (revisioned Redis record with 5-second cross-browser refresh and conflict detection). Without shared storage, edits fall back to browser `localStorage` under `flocash-demo.release-plan.v5` and the page shows **Local only**.
 
 The screen uses the existing shadcn `Card`, `Badge`, `Input`, `Select`, `Dialog` and `Table` primitives with TanStack Query over a feature API/hook/mock store; no new package or third-party board dependency was added.
 
@@ -156,7 +170,7 @@ The feature is isolated under `src/features/checkout-orders/` (route → page �
 | `/suites` | Regression suites | Suite library and per-suite outcomes |
 | `/runs` | Test results | Result history, filters by case/service/env/classification; full detail page at `/runs/<runId>` with workflow snapshot, assertions and evidence |
 | `/checkouts` | Checkout orders | Unified Ecom V1 hosted and Ecom V2 NONE/H2H/3DS order list; service-aware columns, search/filters, detail dialog and run link |
-| `/release-plan` | Release plan | Documentation → Release plan: only Task timeline (month-navigable calendar matrix with disabled weekend columns) and editable/add/delete Task list for 16 `Screen: ...` tasks |
+| `/release-plan?plan=main` | Release plan | Documentation → Release plan: month-navigable Task timeline and editable/add/delete Task list; shared via Vercel Function + Upstash Redis (localStorage fallback), with copyable plan link and 5-second refresh |
 | `/runtime` | Runtime blueprint | OAuth2, LocMemCache, Django-Q2 ORM, adapters |
 | `/access` | Access & OAuth2 | Users, OAuth2 clients, access requests, audit, session policy |
 | `/admin/environments` | Environments | Environment registry, services, risk, status |

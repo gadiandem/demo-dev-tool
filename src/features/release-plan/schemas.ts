@@ -4,6 +4,22 @@ import { z } from 'zod'
 export const DEVELOPER_IDS = ['huy', 'quan', 'kamoza'] as const
 export type DeveloperId = (typeof DEVELOPER_IDS)[number]
 
+export const DEFAULT_RELEASE_PLAN_ID = 'main'
+
+export const releasePlanIdSchema = z
+  .string()
+  .trim()
+  .min(1, 'Plan id is required.')
+  .max(64, 'Plan id must be 64 characters or fewer.')
+  .regex(
+    /^[A-Za-z0-9_-]+$/,
+    'Plan id can only contain letters, numbers, underscores and hyphens.'
+  )
+
+export const releasePlanSearchSchema = z.object({
+  plan: releasePlanIdSchema.optional().catch(undefined),
+})
+
 export const PLAN_TASK_STATUSES = [
   'planned',
   'in_progress',

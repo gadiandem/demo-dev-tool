@@ -162,11 +162,11 @@ const faqs = [
   ],
   [
     'I added data, but it disappeared after reload?',
-    'Most demo data is in-memory; reloading resets the mock repository. Profile image overrides, private suite templates and Release plan edits are stored in localStorage and survive reload. Use Reset baseline on Release plan to restore its seed data. There is no backend or real database yet.',
+    'Most demo data is in-memory; reloading resets the mock repository. Profile image overrides and private suite templates are stored in localStorage. Release plan is shared through a Vercel Function and Upstash Redis when configured; without Redis it falls back to localStorage. Use Reset baseline on Release plan to restore its seed data. Other features still have no real backend.',
   ],
   [
     'How do I change the release plan?',
-    'Open Release plan (/release-plan) under Documentation. It contains only Task timeline and Task list. Task timeline is a month-navigable calendar matrix: use Previous month, Next month, the month picker or Plan month; headers are every day of that month, Saturday/Sunday columns stay visible but are disabled, rows are Huy, Quan and Kamoza, and task bars span their calendar dates. Click a bar or Edit in the Task list to open the full description and edit the task; implementation titles use Screen: <screen>. The Task list can Add task, Edit and Delete with confirmation. Developer names in the timeline row headers are inline-editable. Workdays exclude weekends and recalculate immediately. Edits persist in this browser localStorage; Reset baseline restores the seeded 16 screen tasks.',
+    'Open Release plan (/release-plan) under Documentation. It contains only Task timeline and Task list. Task timeline is a month-navigable calendar matrix: use Previous month, Next month, the month picker or Plan month; headers are every day of that month, Saturday/Sunday columns stay visible but are disabled, rows are Huy, Quan and Kamoza, and task bars span their calendar dates. Click a bar or Edit in the Task list to open the full description and edit the task; implementation titles use Screen: <screen>. The Task list can Add task, Edit and Delete with confirmation. Developer names in the timeline row headers are inline-editable. Workdays exclude weekends and recalculate immediately. When Upstash Redis is configured, Shared autosave saves to the shared plan and other viewers of the same ?plan= link see updates within about 5 seconds; Copy share link copies /release-plan?plan=main (use ?plan=<id> for another shared plan). Without Redis, Local only means edits persist only in this browser localStorage. Reset baseline restores the seeded 16 screen tasks for the active plan.',
   ],
   [
     'Why was I redirected to the sign-in page?',
